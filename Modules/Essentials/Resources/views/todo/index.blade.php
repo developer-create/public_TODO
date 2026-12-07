@@ -445,13 +445,12 @@
 						<th>@lang('lang_v1.added_on')</th>
 						<th> @lang('essentials::lang.task_id')</th>
 						<th class="col-md-2"> @lang('essentials::lang.task')</th>
-						<th class="col-md-2"> Description</th>
 						<th> Priority</th>
 						<th> @lang('sale.status')</th>
 						<th> @lang('business.start_date')</th>
 						<th> @lang('essentials::lang.end_date')</th>
-						<th> @lang('essentials::lang.estimated_hours')</th>
-						<th> Estimated Time</th>
+						<th> Due Date</th>
+						<th style="min-width: 280px;"> Description</th>
 						<th> @lang('essentials::lang.assigned_by')</th>
 						<th>Department</th>
 						<th> @lang('essentials::lang.assigned_to')</th>
@@ -531,7 +530,6 @@
                     }
                     return data;
                 }},
-                { data: 'description', name: 'description' },
                 { data: 'priority', name: 'priority' },
             
                 { data: 'status', name: 'status', render: function(data, type, row) {
@@ -548,8 +546,13 @@
                 } },
                 { data: 'date', name: 'date' },
                 { data: 'end_date', name: 'end_date' },
-                { data: 'estimated_hours', name: 'estimated_hours' },
-                { data: 'estimated_time', name: 'estimated_time' },
+                { data: 'due_date', name: 'due_date' },
+                { data: 'description', name: 'description', render: function(data, type) {
+                    if (type === 'display') {
+                        return '<div style="min-width: 260px; white-space: normal; word-break: break-word;">' + (data || '') + '</div>';
+                    }
+                    return data;
+                } },
                 { data: 'assigned_by'},
                         { data: 'department'},
                 { data: 'users'},

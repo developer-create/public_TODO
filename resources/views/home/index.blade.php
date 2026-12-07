@@ -700,7 +700,7 @@
     </div>
     @endif
 
-    <div class="row">
+    <div class="row" style="display: none;">
         <div class="col-md-12">
             <div class="box box-primary">
                 <div class="box-header with-border">

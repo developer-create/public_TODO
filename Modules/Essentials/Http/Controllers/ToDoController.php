@@ -268,6 +268,9 @@ class ToDoController extends Controller
                     $formatted = $this->formatTodoDatetime($row->date);
                     return $formatted !== '' ? '<span style="white-space:nowrap;">' . e($formatted) . '</span>' : '-';
                 })
+                ->editColumn('due_date', function ($row) {
+                    return ! empty($row->due_date) ? \Carbon\Carbon::parse($row->due_date)->format('d-m-Y') : '-';
+                })
                 ->editColumn('end_date', function ($row) {
                     $rawEnd = $row->end_date;
                     $isValidEnd = false;
