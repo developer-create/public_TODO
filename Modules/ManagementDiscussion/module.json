@@ -1,0 +1,14 @@
+{
+    "name": "ManagementDiscussion",
+    "alias": "management_discussion",
+    "description": "Management discussions, decisions and approvals linked to projects and tasks.",
+    "keywords": [],
+    "active": 1,
+    "order": 46,
+    "providers": [
+        "Modules\\ManagementDiscussion\\Providers\\ManagementDiscussionServiceProvider"
+    ],
+    "aliases": {},
+    "files": [],
+    "requires": []
+}

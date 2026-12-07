@@ -1,0 +1,34 @@
+// 1) Ensure at top of ManageUserController.php:
+use Spatie\Permission\Models\Permission;
+
+// 2) After user create (in store()), add:
+$this->syncMdrUserPermission($user, (bool) $request->input('mdr_access_permission'));
+
+// 3) After user update (in update()), add:
+$this->syncMdrUserPermission($user, (bool) $request->input('mdr_access_permission'));
+
+// 4) Add these private methods at end of ManageUserController class:
+
+    private function syncMdrUserPermission(User $user, bool $enabled): void
+    {
+        $permission_name = 'management_daily_report.access';
+        $this->ensurePermissionExists($permission_name);
+
+        if ($enabled) {
+            if (! $user->hasDirectPermission($permission_name)) {
+                $user->givePermissionTo($permission_name);
+            }
+        } else {
+            if ($user->hasDirectPermission($permission_name)) {
+                $user->revokePermissionTo($permission_name);
+            }
+        }
+    }
+
+    private function ensurePermissionExists(string $permission_name): void
+    {
+        Permission::firstOrCreate(
+            ['name' => $permission_name, 'guard_name' => 'web'],
+            ['name' => $permission_name, 'guard_name' => 'web']
+        );
+    }

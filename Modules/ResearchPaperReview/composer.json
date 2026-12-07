@@ -1,0 +1,16 @@
+{
+    "name": "twf/research-paper-review",
+    "description": "Research paper review module",
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\ResearchPaperReview\\Providers\\ResearchPaperReviewServiceProvider"
+            ]
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\ResearchPaperReview\\": ""
+        }
+    }
+}

@@ -1,0 +1,13 @@
+      <div class="col-md-6">
+        <div class="form-group">
+          <label>&nbsp;</label>
+          <div class="checkbox">
+            <label>
+              {!! Form::checkbox('mdr_access_permission', 1, false, ['class' => 'input-icheck']) !!}
+              Management Daily Report Access
+            </label>
+          </div>
+        </div>
+      </div>
+
+// Place after the Role field column (col-md-6) in resources/views/manage_user/create.blade.php

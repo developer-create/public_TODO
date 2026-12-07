@@ -1,0 +1,16 @@
+{
+    "name": "twf/certificate-of-analysis",
+    "description": "Certificate of Analysis module",
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\CertificateOfAnalysis\\Providers\\CertificateOfAnalysisServiceProvider"
+            ]
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\CertificateOfAnalysis\\": ""
+        }
+    }
+}

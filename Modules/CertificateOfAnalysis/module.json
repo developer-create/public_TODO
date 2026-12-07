@@ -1,0 +1,14 @@
+{
+    "name": "CertificateOfAnalysis",
+    "alias": "certificate_of_analysis",
+    "description": "Certificate of Analysis (Client Copy) with dynamic key results.",
+    "keywords": [],
+    "active": 1,
+    "order": 0,
+    "providers": [
+        "Modules\\CertificateOfAnalysis\\Providers\\CertificateOfAnalysisServiceProvider"
+    ],
+    "aliases": {},
+    "files": [],
+    "requires": []
+}

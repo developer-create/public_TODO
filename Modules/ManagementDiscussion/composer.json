@@ -1,0 +1,16 @@
+{
+    "name": "jital/management-discussion",
+    "description": "Management discussion and decision module",
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\ManagementDiscussion\\Providers\\ManagementDiscussionServiceProvider"
+            ]
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\ManagementDiscussion\\": ""
+        }
+    }
+}

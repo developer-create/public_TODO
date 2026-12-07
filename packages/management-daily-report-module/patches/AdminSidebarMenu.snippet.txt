@@ -1,0 +1,9 @@
+// Add before "Modules menu" or "Backup menu" block in app/Http/Middleware/AdminSidebarMenu.php
+
+            if ($is_admin || auth()->user()->can('management_daily_report.access')) {
+                $menu->url(
+                    action([\App\Http\Controllers\ManagementDailyReportController::class, 'index']),
+                    'Management Daily Report',
+                    ['icon' => 'fa fas fa-clipboard-list', 'active' => request()->segment(1) == 'management-daily-reports']
+                )->order(59);
+            }

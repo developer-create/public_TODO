@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'module_name' => 'Certificate of Analysis',
+    'add' => 'New certificate',
+    'list' => 'Certificates',
+    'saved' => 'Certificate saved.',
+    'updated' => 'Certificate updated.',
+    'deleted' => 'Certificate deleted.',
+    'company_name' => 'Company name',
+    'document_title' => 'Document title',
+    'product_name' => 'Product Name',
+    'batch_no' => 'Batch No.',
+    'report_no' => 'Report No.',
+    'report_date' => 'Date',
+    'key_results' => 'Key Results',
+    'parameter' => 'Parameter',
+    'specification' => 'Specification',
+    'result' => 'Result',
+    'add_row' => 'Add row',
+    'verification_url' => 'Verification URL',
+    'footer_authorized_line' => 'Authorization line',
+    'scan_to_verify' => 'Scan to Verify Authenticity:',
+    'verification_url_label' => 'Verification URL:',
+    'digital_notice' => 'This is a digitally verifiable report.',
+    'print' => 'Print / Preview',
+    'download_pdf' => 'Download PDF',
+];

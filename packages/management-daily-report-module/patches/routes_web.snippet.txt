@@ -1,0 +1,5 @@
+// --- Add near other use statements at top of routes/web.php ---
+use App\Http\Controllers\ManagementDailyReportController;
+
+// --- Add inside auth middleware group (with other Route::resource lines) ---
+Route::resource('management-daily-reports', ManagementDailyReportController::class);

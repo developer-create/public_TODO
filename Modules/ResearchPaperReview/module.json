@@ -1,0 +1,14 @@
+{
+    "name": "ResearchPaperReview",
+    "alias": "research_paper_review",
+    "description": "Research paper review forms and records.",
+    "keywords": [],
+    "active": 1,
+    "order": 0,
+    "providers": [
+        "Modules\\ResearchPaperReview\\Providers\\ResearchPaperReviewServiceProvider"
+    ],
+    "aliases": {},
+    "files": [],
+    "requires": []
+}
