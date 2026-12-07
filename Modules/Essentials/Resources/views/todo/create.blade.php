@@ -1,4 +1,8 @@
 <div class="modal-dialog" role="document">
+  <style>
+    .select2-container--open, .select2-dropdown { z-index: 99999 !important; }
+    .modal-body .input-group .form-control { z-index: 1 !important; }
+  </style>
   <div class="modal-content">
     {!! Form::open(['url' => action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'store']), 'id' => 'task_form', 'method' => 'post']) !!}
 
