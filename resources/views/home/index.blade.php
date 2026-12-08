@@ -588,10 +588,10 @@
                                     <tr>
                                         <td><strong id="tot_tbl_date">-</strong></td>
                                         <td><strong id="tot_tbl_total">0</strong></td>
-                                        <td><span class="label bg-green" id="tot_tbl_present">0</span></td>
-                                        <td><span class="label bg-yellow" id="tot_tbl_half_day">0</span></td>
-                                        <td><span class="label bg-purple" id="tot_tbl_leave">0</span></td>
-                                        <td><span class="label bg-red" id="tot_tbl_absent">0</span></td>
+                                        <td><span class="label bg-green js-att-summary-filter" data-status="present" id="tot_tbl_present" style="cursor:pointer;" title="Click to view Full Day / Present employees">0</span></td>
+                                        <td><span class="label bg-yellow js-att-summary-filter" data-status="half_day" id="tot_tbl_half_day" style="cursor:pointer;" title="Click to view Half Day employees">0</span></td>
+                                        <td><span class="label bg-purple js-att-summary-filter" data-status="leave" id="tot_tbl_leave" style="cursor:pointer;" title="Click to view On Leave employees">0</span></td>
+                                        <td><span class="label bg-red js-att-summary-filter" data-status="absent" id="tot_tbl_absent" style="cursor:pointer;" title="Click to view Absent employees">0</span></td>
                                         <td>
                                             <button type="button" class="btn btn-xs btn-success js-download-daily-att-summary">
                                                 <i class="fas fa-download"></i> Download
@@ -1274,7 +1274,11 @@
 <!--                }]-->
 <!--            },-->
 <!--        });-->
-<!--    </script>-->
+<!--        $(document).on('click', '.js-att-summary-filter', function() {
+            var st = $(this).data('status') || 'all';
+            $('#emp_att_status_filter').val(st).trigger('change');
+        });
+    </script>-->
  
 
  
@@ -1332,7 +1336,11 @@
 <!--                }-->
 <!--            }-->
 <!--        });-->
-<!--    </script>-->
+<!--        $(document).on('click', '.js-att-summary-filter', function() {
+            var st = $(this).data('status') || 'all';
+            $('#emp_att_status_filter').val(st).trigger('change');
+        });
+    </script>-->
     
     
       	 <!--sales chart end -->
@@ -1985,7 +1993,11 @@
 <!--            sell_table.ajax.reload();-->
 <!--        });-->
 <!--    });-->
-<!--    </script>-->
+<!--        $(document).on('click', '.js-att-summary-filter', function() {
+            var st = $(this).data('status') || 'all';
+            $('#emp_att_status_filter').val(st).trigger('change');
+        });
+    </script>-->
 --}}
 <style>
     #dashboard_notifications_list .notification-li {
@@ -2681,6 +2693,11 @@
 
             loadEmpAttLog(todayIso);
         }
+
+        $(document).on('click', '.js-att-summary-filter', function() {
+            var st = $(this).data('status') || 'all';
+            $('#emp_att_status_filter').val(st).trigger('change');
+        });
     });
 </script>
 @endsection

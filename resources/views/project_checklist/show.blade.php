@@ -1224,6 +1224,21 @@
                         ], 'medium', ['class' => 'form-control']) !!}
                     </div>
                     <div class="form-group">
+                        {!! Form::label('task_category', __('Task Category')) !!}
+                        {!! Form::select('task_category', [
+                            '' => __('Please Select'),
+                            'Digital Marketing' => 'Digital Marketing',
+                            'Website' => 'Website',
+                            'Strategy' => 'Strategy',
+                            'Content Writing' => 'Content Writing',
+                            'Content Creation' => 'Content Creation',
+                            'Content Editing' => 'Content Editing',
+                            'Content Posting' => 'Content Posting',
+                            'Meta/Google Ads' => 'Meta/Google Ads',
+                            'IT' => 'IT',
+                        ], '', ['class' => 'form-control']) !!}
+                    </div>
+                    <div class="form-group">
                         {!! Form::label('user_ids', __('Assigned To') . ':') !!}
                         {!! Form::select('user_ids[]', $users, auth()->user()->id, ['class' => 'form-control select2', 'multiple', 'id' => 'task_user_ids', 'style' => 'width: 100%;']) !!}
                     </div>
@@ -1610,6 +1625,21 @@
                             <option value="high">@lang('High')</option>
                             <option value="medium">@lang('Medium')</option>
                             <option value="low">@lang('Low')</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit_task_category">@lang('Task Category')</label>
+                        <select class="form-control" name="task_category" id="edit_task_category">
+                            <option value="">@lang('Please Select')</option>
+                            <option value="Digital Marketing">Digital Marketing</option>
+                            <option value="Website">Website</option>
+                            <option value="Strategy">Strategy</option>
+                            <option value="Content Writing">Content Writing</option>
+                            <option value="Content Creation">Content Creation</option>
+                            <option value="Content Editing">Content Editing</option>
+                            <option value="Content Posting">Content Posting</option>
+                            <option value="Meta/Google Ads">Meta/Google Ads</option>
+                            <option value="IT">IT</option>
                         </select>
                     </div>
 

@@ -845,6 +845,7 @@ class ToDoController extends Controller
                 'description',
                 'estimated_hours',
                 'priority',
+                'task_category',
                 'status',
                 'end_date',
                 'due_date',
@@ -967,6 +968,7 @@ class ToDoController extends Controller
                         'description',
                         'estimated_hours',
                         'priority',
+                        'task_category',
                         'status',
                         'end_date',
                         'due_date',
@@ -1301,6 +1303,28 @@ class ToDoController extends Controller
                     $replicatedMedia->model_type = 'App\ProjectTask';
                     $replicatedMedia->model_id = $todo->projectTask->id;
                     $replicatedMedia->save();
+
+                    // Also create a ProjectTaskComment with the document so Project Checklist views display it
+                    $sourcePath = public_path('uploads/media/' . $media->file_name);
+                    $documentPath = null;
+                    if (file_exists($sourcePath)) {
+                        $destRelativePath = 'project_task_documents/' . $media->file_name;
+                        \Illuminate\Support\Facades\Storage::disk('public')->put(
+                            $destRelativePath,
+                            file_get_contents($sourcePath)
+                        );
+                        $documentPath = $destRelativePath;
+                    }
+
+                    if ($documentPath) {
+                        \App\ProjectTaskComment::create([
+                            'project_task_id' => $todo->projectTask->id,
+                            'user_id' => $auth_id,
+                            'comment' => 'Uploaded document: ' . $media->display_name,
+                            'document_name' => $media->display_name,
+                            'document_path' => $documentPath,
+                        ]);
+                    }
                 }
             }
 

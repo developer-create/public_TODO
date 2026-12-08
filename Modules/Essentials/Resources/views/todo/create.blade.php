@@ -83,6 +83,22 @@
 			</div>
 			<div class="col-md-6">
 		        <div class="form-group">
+					{!! Form::label('task_category', __('Task Category') . ':') !!}
+					{!! Form::select('task_category', [
+						'Digital Marketing' => 'Digital Marketing',
+						'Website' => 'Website',
+						'Strategy' => 'Strategy',
+						'Content Writing' => 'Content Writing',
+						'Content Creation' => 'Content Creation',
+						'Content Editing' => 'Content Editing',
+						'Content Posting' => 'Content Posting',
+						'Meta/Google Ads' => 'Meta/Google Ads',
+						'IT' => 'IT',
+					], null, ['class' => 'form-control select2', 'placeholder' => __('messages.please_select'), 'style' => 'width: 100%;']); !!}
+				</div>
+			</div>
+			<div class="col-md-6">
+		        <div class="form-group">
 					{!! Form::label('status', __('sale.status') . ':') !!}
 					{!! Form::select('status', $task_statuses, null, ['class' => 'form-control select2', 'placeholder' => __('messages.please_select'), 'style' => 'width: 100%;']); !!}
 				</div>

@@ -383,9 +383,10 @@
                     email: {
                         email: true,
                         remote: {
-                            url: "/business/register/check-email",
+                            url: "{{ url('/business/register/check-email') }}",
                             type: "post",
                             data: {
+                                _token: "{{ csrf_token() }}",
                                 email: function() {
                                     return $( "#email" ).val();
                                 }
@@ -402,9 +403,10 @@
                     username: {
                         minlength: 5,
                         remote: {
-                            url: "/business/register/check-username",
+                            url: "{{ url('/business/register/check-username') }}",
                             type: "post",
                             data: {
+                                _token: "{{ csrf_token() }}",
                                 username: function() {
                                     return $( "#username" ).val();
                                 },

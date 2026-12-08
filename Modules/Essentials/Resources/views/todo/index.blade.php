@@ -445,16 +445,17 @@
 						<th>@lang('lang_v1.added_on')</th>
 						<th> @lang('essentials::lang.task_id')</th>
 						<th class="col-md-2"> @lang('essentials::lang.task')</th>
+						<th>Project</th>
+						<th>Department</th>
 						<th> Priority</th>
 						<th> @lang('sale.status')</th>
+						<th>Estimated Time</th>
 						<th> @lang('business.start_date')</th>
 						<th> @lang('essentials::lang.end_date')</th>
 						<th> Due Date</th>
 						<th style="min-width: 280px;"> Description</th>
 						<th> @lang('essentials::lang.assigned_by')</th>
-						<th>Department</th>
 						<th> @lang('essentials::lang.assigned_to')</th>
-					<th>Project</th>
 					<th> @lang('essentials::lang.action')</th>
 					</tr>
 				</thead>
@@ -530,6 +531,8 @@
                     }
                     return data;
                 }},
+                { data: 'project_name', name: 'project_name' },
+                { data: 'department', name: 'department' },
                 { data: 'priority', name: 'priority' },
             
                 { data: 'status', name: 'status', render: function(data, type, row) {
@@ -544,6 +547,7 @@
                     else if (key === 'incomplete') color = '#dc3545';
                     return '<span class="label" style="background-color:' + color + '; color:#fff;">' + text + '</span>';
                 } },
+                { data: 'estimated_time', name: 'estimated_time', orderable: false, searchable: false },
                 { data: 'date', name: 'date' },
                 { data: 'end_date', name: 'end_date' },
                 { data: 'due_date', name: 'due_date' },
@@ -554,9 +558,7 @@
                     return data;
                 } },
                 { data: 'assigned_by'},
-                        { data: 'department'},
                 { data: 'users'},
-                { data: 'project_name', name: 'project_name'},
                 { data: 'action', name: 'action' },
             ],
 	    });

@@ -512,8 +512,8 @@
 
     @component('components.widget', ['class' => 'box-info', 'title' => __('Comments, documents & ticket')])
         <ul class="nav nav-tabs" id="task_view_tabs">
-            <li class="active"><a href="#tab_timeline" data-toggle="tab">@lang('Comments')</a></li>
-            <li><a href="#tab_documents" data-toggle="tab">@lang('Documents & files')</a></li>
+            <li class="active"><a href="#tab_timeline" data-toggle="tab">@lang('Comments') <span class="badge bg-blue">{{ $task->comments->count() }}</span></a></li>
+            <li><a href="#tab_documents" data-toggle="tab">@lang('Documents & files') <span class="badge bg-blue">{{ $documentComments->count() }}</span></a></li>
             <li><a href="#tab_ticket" data-toggle="tab">@lang('Ticket')</a></li>
             <li><a href="#tab_checklist" data-toggle="tab">@lang('Checklist')</a></li>
             <li><a href="#tab_task_timeline" data-toggle="tab">@lang('Timeline')</a></li>

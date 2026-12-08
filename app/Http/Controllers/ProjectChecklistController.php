@@ -2498,7 +2498,7 @@ class ProjectChecklistController extends Controller
         }
 
         try {
-            $input = $request->only(['task_name', 'status', 'remark', 'start_date', 'end_date', 'user_id', 'priority', 'task_template']);
+            $input = $request->only(['task_name', 'status', 'remark', 'start_date', 'end_date', 'user_id', 'priority', 'task_category', 'task_template']);
             if (Schema::hasColumn('project_tasks', 'kra_kpi_id') && $request->filled('kra_kpi_id')) {
                 $input['kra_kpi_id'] = (int) $request->input('kra_kpi_id');
             }
@@ -2755,6 +2755,10 @@ class ProjectChecklistController extends Controller
                     }
                 }
             }
+
+            if (isset($input['status']) && (int) $input['status'] === 1 && ! $request->filled('end_date')) {
+                $input['end_date'] = now();
+            }
             // remark can be empty string intentionally
             if ($request->has('remark')) {
                 $input['remark'] = $request->input('remark');
@@ -2775,6 +2779,9 @@ class ProjectChecklistController extends Controller
                 $input['user_id'] = $request->input('user_id');
             }
             $allowedPriority = ['urgent', 'high', 'medium', 'low'];
+            if ($request->has('task_category')) {
+                $input['task_category'] = $request->input('task_category');
+            }
             if ($request->has('priority')) {
                 $input['priority'] = in_array($request->input('priority'), $allowedPriority, true)
                     ? $request->input('priority')
@@ -3976,6 +3983,27 @@ class ProjectChecklistController extends Controller
                     'comment' => $request->input('comment'),
                     'comment_by' => auth()->user()->id,
                 ]);
+
+                // Sync uploaded document to Todo Media if present
+                if (! empty($data['document_path']) && ! empty($data['document_name'])) {
+                    $sourcePath = Storage::disk('public')->path($data['document_path']);
+                    if (file_exists($sourcePath)) {
+                        $uploadDir = public_path('uploads/media');
+                        if (! file_exists($uploadDir)) {
+                            mkdir($uploadDir, 0755, true);
+                        }
+                        $mediaFileName = time() . '_' . mt_rand() . '_' . $data['document_name'];
+                        if (copy($sourcePath, $uploadDir . '/' . $mediaFileName)) {
+                            \App\Media::create([
+                                'business_id' => $business_id,
+                                'file_name' => $mediaFileName,
+                                'uploaded_by' => auth()->user()->id,
+                                'model_type' => \Modules\Essentials\Entities\ToDo::class,
+                                'model_id' => $task->todo->id,
+                            ]);
+                        }
+                    }
+                }
             }
 
             $output = ['success' => true,

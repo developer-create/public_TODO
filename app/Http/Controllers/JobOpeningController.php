@@ -15,7 +15,7 @@ class JobOpeningController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $jobOpenings = JobOpening::with(['department', 'candidates'])->latest()->paginate(15);
+        $jobOpenings = JobOpening::with(['department', 'candidates'])->latest()->get();
         return view('admin.job_openings.index', compact('jobOpenings'));
     }
 

@@ -148,9 +148,12 @@
         </h1>
 
         <div class="ecom-dash-filters">
-            @if(count($all_locations) > 1)
+            @if(count($all_locations) >= 1)
+                @php
+                    $selected_ecom_location = count($all_locations) == 1 ? collect($all_locations)->keys()->first() : null;
+                @endphp
                 <div style="min-width: 210px;">
-                    {!! Form::select('ecom_dashboard_location', $all_locations, null, ['class' => 'form-control select2', 'placeholder' => __('lang_v1.select_location'), 'id' => 'ecom_dashboard_location', 'style' => 'width:100%;']) !!}
+                    {!! Form::select('ecom_dashboard_location', $all_locations, $selected_ecom_location, ['class' => 'form-control select2', 'placeholder' => __('lang_v1.select_location'), 'id' => 'ecom_dashboard_location', 'style' => 'width:100%;']) !!}
                 </div>
             @endif
 

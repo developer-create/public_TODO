@@ -62,12 +62,16 @@
 			        <li class="active">
 			            <a href="#comments_tab" data-toggle="tab" aria-expanded="true">
 			                <i class="fa fa-comment"></i>
-							@lang('essentials::lang.comments') </a>
+							@lang('essentials::lang.comments')
+							<span class="badge bg-blue" id="todo_comments_count">{{ $todo->comments->count() }}</span>
+						</a>
 			        </li>
 			        <li>
 			            <a href="#documents_tab" data-toggle="tab">
 			                <i class="fa fa-file"></i>
-						@lang('lang_v1.documents') </a>
+						@lang('lang_v1.documents')
+						<span class="badge bg-blue" id="todo_documents_count">{{ $todo->media->count() }}</span>
+						</a>
 			        </li>
 			        <li>
 			            <a href="#activities_tab" data-toggle="tab">

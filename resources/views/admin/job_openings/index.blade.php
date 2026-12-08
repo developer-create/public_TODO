@@ -14,7 +14,51 @@
             @if(session('success'))
                 <div class="alert alert-success">{{ session('success') }}</div>
             @endif
-            <table class="table table-bordered table-striped">
+
+            @php
+                $departments = $jobOpenings->pluck('department.name')->filter()->unique()->sort()->values();
+                $jobTypes = $jobOpenings->pluck('job_type')->filter()->unique()->sort()->values();
+                $statuses = $jobOpenings->pluck('status')->filter()->unique()->sort()->values();
+            @endphp
+
+            <div class="row" style="margin-bottom: 15px;">
+                <div class="col-md-3">
+                    <label for="filter_job_search">Search</label>
+                    <input type="text" id="filter_job_search" class="form-control" placeholder="Search title, department...">
+                </div>
+                <div class="col-md-3">
+                    <label for="filter_department">Department</label>
+                    <select id="filter_department" class="form-control select2">
+                        <option value="">All Departments</option>
+                        @foreach($departments as $dept)
+                            <option value="{{ $dept }}">{{ $dept }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="filter_job_type">Job Type</label>
+                    <select id="filter_job_type" class="form-control select2">
+                        <option value="">All Types</option>
+                        @foreach($jobTypes as $type)
+                            <option value="{{ $type }}">{{ $type }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label for="filter_status">Status</label>
+                    <select id="filter_status" class="form-control select2">
+                        <option value="">All Status</option>
+                        @foreach($statuses as $st)
+                            <option value="{{ $st }}">{{ $st }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="col-md-2" style="padding-top: 25px;">
+                    <button type="button" id="reset_job_filters" class="btn btn-default btn-block">Reset</button>
+                </div>
+            </div>
+
+            <table class="table table-bordered table-striped" id="job_openings_table">
                 <thead>
                     <tr>
                         <th>Title</th>
@@ -55,8 +99,48 @@
                     @endforeach
                 </tbody>
             </table>
-            {{ $jobOpenings->links() }}
         </div>
     </div>
 </section>
+@endsection
+
+@section('javascript')
+<script>
+$(document).ready(function() {
+    var table = $('#job_openings_table').DataTable({
+        lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "All"]],
+        pageLength: 25,
+        columnDefs: [
+            { orderable: false, searchable: false, targets: 6 }
+        ]
+    });
+
+    $('#filter_job_search').on('keyup change', function() {
+        table.search(this.value).draw();
+    });
+
+    $('#filter_department').on('change', function() {
+        var val = $.fn.dataTable.util.escapeRegex($(this).val());
+        table.column(1).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    $('#filter_job_type').on('change', function() {
+        var val = $.fn.dataTable.util.escapeRegex($(this).val());
+        table.column(2).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    $('#filter_status').on('change', function() {
+        var val = $.fn.dataTable.util.escapeRegex($(this).val());
+        table.column(4).search(val ? '^' + val + '$' : '', true, false).draw();
+    });
+
+    $('#reset_job_filters').on('click', function() {
+        $('#filter_job_search').val('');
+        $('#filter_department').val('').trigger('change');
+        $('#filter_job_type').val('').trigger('change');
+        $('#filter_status').val('').trigger('change');
+        table.search('').columns().search('').draw();
+    });
+});
+</script>
 @endsection

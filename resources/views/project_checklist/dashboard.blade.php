@@ -414,13 +414,13 @@
             </a>
         </div>
         <div>
-            <a class="dashboard-card-link" href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'index']) }}?status=Complete">
+            <a class="dashboard-card-link" href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'index']) }}">
                 <div class="small-box project-dashboard-card">
                     <div class="inner">
-                        <h3>{{ $complete_projects ?? 0 }}</h3>
-                        <p>@lang('Complete Projects')</p>
+                        <h3>{{ $total_projects ?? 0 }}</h3>
+                        <p>@lang('All Projects')</p>
                     </div>
-                    <div class="icon"><i class="fa fa-check-circle"></i></div>
+                    <div class="icon"><i class="fa fa-folder-open"></i></div>
                 </div>
             </a>
         </div>
