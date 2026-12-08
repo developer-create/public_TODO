@@ -1202,9 +1202,20 @@ class ProjectChecklistController extends Controller
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
+    private function isProjectObserverOrCreator(?ProjectChecklist $project, ?int $userId = null): bool
+    {
+        if (! $project) {
+            return false;
+        }
+        $userId = $userId ?? (int) auth()->id();
+
+        return (int) $project->created_by === $userId || $project->isObserver($userId);
+    }
+
     public function show($id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        $project = ProjectChecklist::with(['users', 'observers', 'projectLead', 'tasks.users', 'tasks.assignedUser'])->findOrFail($id);
+        if (! auth()->user()->can('project_checklist.view') && ! $this->isProjectObserverOrCreator($project)) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -2493,7 +2504,8 @@ class ProjectChecklistController extends Controller
      */
     public function addTask(Request $request, $project_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        $project = ProjectChecklist::findOrFail($project_id);
+        if (! auth()->user()->can('project_checklist.update') && ! $this->isProjectObserverOrCreator($project)) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -2645,7 +2657,8 @@ class ProjectChecklistController extends Controller
      */
     public function updateTask(Request $request, $task_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        $task = ProjectTask::with('project')->findOrFail($task_id);
+        if (! auth()->user()->can('project_checklist.update') && ! $this->isProjectObserverOrCreator($task->project)) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3927,7 +3940,8 @@ class ProjectChecklistController extends Controller
      */
     public function storeComment(Request $request, $task_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        $task = ProjectTask::with('project')->findOrFail($task_id);
+        if (! auth()->user()->can('project_checklist.update') && ! $this->isProjectObserverOrCreator($task->project)) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4029,7 +4043,8 @@ class ProjectChecklistController extends Controller
      */
     public function getComments($task_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        $task = ProjectTask::with(['project'])->findOrFail($task_id);
+        if (! auth()->user()->can('project_checklist.view') && ! $this->isProjectObserverOrCreator($task->project)) {
             if (request()->ajax()) {
                 return response()->json(['success' => false, 'msg' => __('Unauthorized action.')], 403);
             }

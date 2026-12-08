@@ -73,16 +73,20 @@ class MdDiscussion extends Model
             $addTopic = ! Schema::hasColumn('md_discussions', 'topic');
             $addTeam = ! Schema::hasColumn('md_discussions', 'team_inputs');
             $addMgmt = ! Schema::hasColumn('md_discussions', 'management_inputs');
-            if (! $addTopic && ! $addTeam && ! $addMgmt) {
+            $addApprover = ! Schema::hasColumn('md_discussions', 'approver_id');
+            if (! $addTopic && ! $addTeam && ! $addMgmt && ! $addApprover) {
                 return;
             }
 
-            Schema::table('md_discussions', function (Blueprint $table) use ($addTopic, $addTeam, $addMgmt) {
+            Schema::table('md_discussions', function (Blueprint $table) use ($addTopic, $addTeam, $addMgmt, $addApprover) {
                 if ($addTopic) {
                     $table->string('topic')->nullable();
                 }
                 if ($addTeam) {
                     $table->text('team_inputs')->nullable();
+                }
+                if ($addApprover) {
+                    $table->unsignedBigInteger('approver_id')->nullable();
                 }
                 if ($addMgmt) {
                     $table->text('management_inputs')->nullable();

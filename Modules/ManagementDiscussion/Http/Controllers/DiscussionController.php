@@ -127,8 +127,11 @@ class DiscussionController extends BaseController
 
     public function addNote(Request $request, $id)
     {
-        $this->authorizeCreate();
         $discussion = $this->find($id);
+        $isParticipant = $discussion->participants()->where('users.id', auth()->id())->exists();
+        if (! $isParticipant) {
+            abort(403, 'Only participants of this discussion can add comments.');
+        }
         $request->validate(['note' => 'required|string']);
         MdDiscussionNote::create([
             'md_discussion_id' => $discussion->id,
@@ -136,8 +139,11 @@ class DiscussionController extends BaseController
             'note' => $request->input('note'),
         ]);
 
-        return redirect()
-            ->route('management_discussion.discussions.show', $discussion->id)
+        if ($request->ajax()) {
+            return response()->json(['success' => true, 'msg' => __('management_discussion::lang.note_saved')]);
+        }
+
+        return redirect()->back()
             ->with('status', ['success' => 1, 'msg' => __('management_discussion::lang.note_saved')]);
     }
 
@@ -167,6 +173,7 @@ class DiscussionController extends BaseController
             'project_checklist_id' => 'required|integer',
             'project_task_id' => 'nullable|integer',
             'subject' => 'required|string|max:255',
+            'approver_id' => 'nullable|integer',
             'topic' => 'nullable|string|max:255',
             'team_inputs' => 'nullable|string',
             'management_inputs' => 'nullable|string',

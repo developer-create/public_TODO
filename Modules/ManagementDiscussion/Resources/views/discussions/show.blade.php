@@ -8,7 +8,7 @@
     <div class="md-top">
         <div>
             <h1>{{ $discussion->ref_no }} — {{ $discussion->subject }}</h1>
-            <p>{{ optional($discussion->project)->project_name }} @if($discussion->topic) · {{ $discussion->topic }} @endif @if($discussion->task) · {{ $discussion->task->task_name }} @endif</p>
+            <p>{{ optional($discussion->project)->project_name }}</p>
         </div>
         <div class="md-filters">
             <a class="md-btn" href="{{ route('management_discussion.discussions.edit', $discussion->id) }}">Edit</a>
@@ -17,19 +17,9 @@
     </div>
     <div class="md-card" style="margin-bottom:12px;">
         <p><strong>Date:</strong> {{ optional($discussion->discussion_date)->format('d-m-Y') }} &nbsp; <span class="md-badge {{ $discussion->status }}">{{ $discussion->statusLabel() }}</span></p>
-        <p><strong>Topic:</strong> {{ $discussion->topic ?: '—' }}</p>
+        <p><strong>Approver:</strong> {{ optional(\App\User::find($discussion->approver_id))->user_full_name ?? optional(\App\User::find($discussion->approver_id))->first_name ?? '—' }}</p>
         <p><strong>Participants:</strong> {{ $discussion->participants->pluck('first_name')->filter()->implode(', ') ?: '—' }}</p>
-        <div class="row" style="margin-top:8px;">
-            <div class="col-md-6">
-                <p><strong>Team Inputs</strong></p>
-                <div class="md-pre" style="min-height:60px;">{{ $discussion->team_inputs ?: '—' }}</div>
-            </div>
-            <div class="col-md-6">
-                <p><strong>Management Inputs</strong></p>
-                <div class="md-pre" style="min-height:60px;">{{ $discussion->management_inputs ?: '—' }}</div>
-            </div>
-        </div>
-        <p style="margin-top:10px;"><strong>Minutes:</strong></p>
+        <p style="margin-top:10px;"><strong>Description:</strong></p>
         <div class="md-pre">{{ $discussion->minutes ?: '—' }}</div>
     </div>
     <div class="md-card" style="margin-bottom:12px;">
@@ -42,10 +32,14 @@
         @empty
             <div class="md-empty">No extra notes.</div>
         @endforelse
-        {!! Form::open(['route' => ['management_discussion.discussions.notes', $discussion->id], 'method' => 'post', 'style' => 'margin-top:12px']) !!}
-            {!! Form::textarea('note', null, ['class' => 'form-control', 'rows' => 3, 'placeholder' => 'Add discussion note', 'required' => true]) !!}
-            <button class="md-btn primary" type="submit" style="margin-top:8px;">Add note</button>
-        {!! Form::close() !!}
+        @if($discussion->participants->contains('id', auth()->id()))
+            {!! Form::open(['route' => ['management_discussion.discussions.notes', $discussion->id], 'method' => 'post', 'style' => 'margin-top:12px']) !!}
+                {!! Form::textarea('note', null, ['class' => 'form-control', 'rows' => 3, 'placeholder' => 'Add discussion note', 'required' => true]) !!}
+                <button class="md-btn primary" type="submit" style="margin-top:8px;">Add note</button>
+            {!! Form::close() !!}
+        @else
+            <p class="text-muted" style="margin-top:12px;">Only participants of this discussion can add comments.</p>
+        @endif
     </div>
     <div class="md-card">
         <div class="md-card-h"><h3>Linked decisions</h3></div>
