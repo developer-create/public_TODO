@@ -1239,7 +1239,8 @@ class ProjectChecklistController extends Controller
             $user_role_id = $current_user->roleId ?? 0;
             $is_admin = $current_user->hasRole('Admin#'.$business_id);
             $is_project_lead = $project->project_lead_id == $current_user_id;
-            $can_manage_status = $is_admin || $is_project_lead;
+            $is_project_observer = $project->isObserver($current_user_id);
+            $can_manage_status = $is_admin || $is_project_lead || $is_project_observer;
 
             $has_review_status_column = Schema::hasColumn('project_tasks', 'review_status');
             $has_task_status_text_column = Schema::hasColumn('project_tasks', 'task_status_text');

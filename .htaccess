@@ -1,6 +1,8 @@
+DirectoryIndex index.php
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteBase /public/
+    # RewriteBase omitted so it works in any subdirectory (/public/, /checkin/, etc.)
 
     # Redirect Trailing Slashes...
     RewriteCond %{REQUEST_FILENAME} !-d

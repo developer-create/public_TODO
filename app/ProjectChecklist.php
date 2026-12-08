@@ -81,6 +81,18 @@ class ProjectChecklist extends Model
     }
 
     /**
+     * Check whether the given user is an observer on this project.
+     */
+    public function isObserver(int $userId): bool
+    {
+        if ($this->relationLoaded('observers')) {
+            return $this->observers->contains('id', $userId);
+        }
+
+        return $this->observers()->where('users.id', $userId)->exists();
+    }
+
+    /**
      * Projects visible to a user (creator, lead, assigned, observer, task assignee, or linked ToDo member).
      */
     public function scopeVisibleToUser($query, $userId)
