@@ -307,21 +307,25 @@
                             <tr>
                                 <td><span class="label label-primary">{{ $project->project_code }}</span></td>
                                 <td style="word-wrap: break-word; overflow-wrap: break-word; max-width: 180px;" data-project-name="{{ mb_strtolower((string) $project->project_name) }}">
-                                    @php
-                                        $projectName = $project->project_name;
-                                        $maxLength = 20;
-                                        if (strlen($projectName) > $maxLength) {
-                                            $wrappedName = '';
-                                            for ($i = 0; $i < strlen($projectName); $i += $maxLength) {
-                                                $wrappedName .= substr($projectName, $i, $maxLength);
-                                                if ($i + $maxLength < strlen($projectName)) {
-                                                    $wrappedName .= '<br>';
+                                    <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$project->id]) }}" style="color: #337ab7; font-weight: 600; text-decoration: none;" title="@lang('messages.view')">
+                                        @php
+                                            $projectName = (string) $project->project_name;
+                                            $maxLength = 20;
+                                            if (strlen($projectName) > $maxLength) {
+                                                $wrappedName = '';
+                                                for ($i = 0; $i < strlen($projectName); $i += $maxLength) {
+                                                    $wrappedName .= e(substr($projectName, $i, $maxLength));
+                                                    if ($i + $maxLength < strlen($projectName)) {
+                                                        $wrappedName .= '<br>';
+                                                    }
                                                 }
+                                                echo $wrappedName;
+                                            } else {
+                                                echo e($projectName);
                                             }
-                                            echo $wrappedName;
-                                        } else {
-                                            echo e($projectName);
-                                        }
+                                        @endphp
+                                    </a>
+                                    @php
 
                                         $rawProjectTags = array_values(array_filter(array_map('trim', explode(',', (string) ($project->project_tags ?? '')))));
                                         $seenProjectTagKeys = [];

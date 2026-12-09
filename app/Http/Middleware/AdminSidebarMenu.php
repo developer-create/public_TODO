@@ -205,6 +205,7 @@ class AdminSidebarMenu
                             __('Project Dashboard'),
                             ['icon' => 'fa fas fa-chart-pie', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == 'dashboard']
                         );
+                        /*
                         $sub->url(
                             action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
                             __('All Project List'),
@@ -220,6 +221,7 @@ class AdminSidebarMenu
                             __('All Tickets'),
                             ['icon' => 'fa fas fa-ticket-alt', 'active' => request()->segment(1) == 'project-tickets']
                         );
+                        */
                     },
                     ['icon' => 'fa fas fa-check-square', 'id' => 'projects_menu']
                 )->order(46);

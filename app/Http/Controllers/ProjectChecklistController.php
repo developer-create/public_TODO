@@ -1212,6 +1212,42 @@ class ProjectChecklistController extends Controller
         return (int) $project->created_by === $userId || $project->isObserver($userId);
     }
 
+    /**
+     * Restrict a ProjectChecklist query to projects visible to the current user (matching index()).
+     */
+    private function applyProjectVisibilityScope($projectQuery, $business_id): void
+    {
+        $currentUser = auth()->user();
+        $user_role_id = $currentUser->roleId ?? 0;
+
+        if ($user_role_id == 14 && ! $currentUser->can('access_all_locations')) {
+            $permitted_locations = $currentUser->permitted_locations($business_id);
+            if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
+                $projectQuery->where(function ($query) use ($permitted_locations) {
+                    $query->whereIn('created_by', function ($subQuery) use ($permitted_locations) {
+                        $subQuery->select('id')
+                            ->from('users')
+                            ->whereIn('location_id', $permitted_locations);
+                    })->orWhereIn('id', function ($subQuery) use ($permitted_locations) {
+                        $subQuery->select('project_checklist_id')
+                            ->from('project_checklist_user')
+                            ->join('users', 'project_checklist_user.user_id', '=', 'users.id')
+                            ->whereIn('users.location_id', $permitted_locations);
+                    })->orWhereIn('id', function ($subQuery) use ($permitted_locations) {
+                        $subQuery->select('project_checklist_id')
+                            ->from('project_checklist_observer')
+                            ->join('users', 'project_checklist_observer.user_id', '=', 'users.id')
+                            ->whereIn('users.location_id', $permitted_locations);
+                    });
+                });
+            }
+        }
+
+        if (! $currentUser->can('project_checklist.view_all') && $user_role_id != 14) {
+            $projectQuery->visibleToUser((int) $currentUser->id);
+        }
+    }
+
     public function show($id)
     {
         $project = ProjectChecklist::with(['users', 'observers', 'projectLead', 'tasks.users', 'tasks.assignedUser'])->findOrFail($id);
@@ -1226,10 +1262,7 @@ class ProjectChecklistController extends Controller
             $projectQuery = ProjectChecklist::where('business_id', $business_id)
                 ->where('id', $id);
 
-            // If user does not have permission to view all projects, ensure the project is assigned to them
-            if (! auth()->user()->can('project_checklist.view_all')) {
-                $projectQuery->visibleToUser((int) auth()->id());
-            }
+            $this->applyProjectVisibilityScope($projectQuery, $business_id);
 
             $project = $projectQuery->with(['users', 'observers'])->firstOrFail();
             
@@ -1244,12 +1277,16 @@ class ProjectChecklistController extends Controller
 
             $has_review_status_column = Schema::hasColumn('project_tasks', 'review_status');
             $has_task_status_text_column = Schema::hasColumn('project_tasks', 'task_status_text');
+            $has_due_date_column = Schema::hasColumn('project_tasks', 'due_date');
             $task_select_columns = ['project_tasks.id', 'task_name', 'project_tasks.status', 'project_tasks.priority', 'project_tasks.task_template', 'project_tasks.task_template_fields', 'remark', 'project_tasks.start_date', 'project_tasks.end_date', 'user_id', 'project_tasks.created_at', 'project_tasks.updated_at', 'project_tasks.file_path'];
             if ($has_review_status_column) {
                 $task_select_columns[] = 'project_tasks.review_status';
             }
             if ($has_task_status_text_column) {
                 $task_select_columns[] = 'project_tasks.task_status_text';
+            }
+            if ($has_due_date_column) {
+                $task_select_columns[] = 'project_tasks.due_date';
             }
 
             $tasks = ProjectTask::where('project_checklist_id', $id)
@@ -1427,6 +1464,9 @@ class ProjectChecklistController extends Controller
                 ->addColumn('end_date', function ($row) {
                     return $row->end_date ? display_format_datetime($row->end_date) : '-';
                 })
+                ->addColumn('due_date', function ($row) use ($has_due_date_column) {
+                    return ($has_due_date_column && ! empty($row->due_date)) ? display_format_date($row->due_date) : '-';
+                })
                 ->addColumn('user_name', function ($row) {
                     $users = $row->users;
                     if ($users->count() > 0) {
@@ -1517,7 +1557,7 @@ class ProjectChecklistController extends Controller
                     return '<button type="button" class="btn btn-xs btn-warning view-task-status-timing-btn" data-task-id="' . $row->id . '" data-task-name="' . htmlspecialchars($row->task_name, ENT_QUOTES, 'UTF-8') . '">'
                         . '<i class="fa fa-clock-o"></i> ' . __('View') . '</button>';
                 })
-                ->addColumn('action', function ($row) use ($is_admin, $is_project_lead) {
+                ->addColumn('action', function ($row) use ($is_admin, $is_project_lead, $has_due_date_column) {
                     $viewUrl = action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$row->id]);
                     $buttons = '<a href="' . $viewUrl . '" class="btn btn-xs btn-default task-view-btn" title="' . e(__('Task view')) . '">
                                 <i class="fa fa-eye"></i> ' . __('View') . '
@@ -1538,6 +1578,7 @@ class ProjectChecklistController extends Controller
                             data-task-template-fields="' . e(json_encode($row->task_template_fields ?? [])) . '"
                             data-start-date="' . ($row->start_date ? e(display_format_datetime($row->start_date)) : '') . '"
                             data-end-date="' . ($row->end_date ? e(display_format_datetime($row->end_date)) : '') . '"
+                            data-due-date="' . ($has_due_date_column && ! empty($row->due_date) ? e(Carbon::parse($row->due_date)->format('Y-m-d')) : '') . '"
                             data-user-id="' . ($row->user_id ?? '') . '"
                             data-user-ids="' . e(json_encode($row->users->pluck('id')->toArray())) . '"
                             data-tags="' . e(json_encode($row->tags->pluck('name')->toArray())) . '">
@@ -1579,10 +1620,7 @@ class ProjectChecklistController extends Controller
             ->with(['createdBy', 'updatedBy'])
             ->where('id', $id);
 
-        // If user does not have permission to view all projects, ensure the project is assigned to them
-        if (! auth()->user()->can('project_checklist.view_all')) {
-            $projectQuery->visibleToUser((int) auth()->id());
-        }
+        $this->applyProjectVisibilityScope($projectQuery, $business_id);
 
         $project = $projectQuery->with(['users', 'observers'])->firstOrFail();
         
@@ -2547,6 +2585,10 @@ class ProjectChecklistController extends Controller
             // Format dates if provided
             $input['start_date'] = $this->normalizeTaskDateTime($input['start_date'] ?? null);
             $input['end_date'] = $this->normalizeTaskDateTime($input['end_date'] ?? null);
+            if (Schema::hasColumn('project_tasks', 'due_date')) {
+                $raw_due_date = trim((string) $request->input('due_date', ''));
+                $input['due_date'] = $raw_due_date !== '' ? Carbon::parse($raw_due_date)->format('Y-m-d') : null;
+            }
 
             $task = ProjectTask::create($input);
             $this->recordTaskStatusLog(
@@ -2787,6 +2829,10 @@ class ProjectChecklistController extends Controller
                 $input['end_date'] = $this->normalizeTaskDateTime($request->input('end_date'));
             } elseif ($request->has('end_date')) {
                 $input['end_date'] = null;
+            }
+            if ($request->has('due_date') && Schema::hasColumn('project_tasks', 'due_date')) {
+                $raw_due_date = trim((string) $request->input('due_date', ''));
+                $input['due_date'] = $raw_due_date !== '' ? Carbon::parse($raw_due_date)->format('Y-m-d') : null;
             }
             // Handle user_id
             if ($request->has('user_id')) {

@@ -358,6 +358,10 @@
                                 <td>{{ $task->end_date ? display_format_datetime($task->end_date) : '—' }}</td>
                             </tr>
                             <tr>
+                                <th>@lang('Due Date')</th>
+                                <td>{{ ! empty($task->due_date) ? display_format_date($task->due_date) : '—' }}</td>
+                            </tr>
+                            <tr>
                                 <th>@lang('Assigned To')</th>
                                 <td>
                                     @if($task->assignedUser)

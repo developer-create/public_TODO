@@ -667,6 +667,7 @@
                                 <th>@lang('Priority')</th>
                                 <th>@lang('Start Date')</th>
                                 <th>@lang('End Date')</th>
+                                <th>@lang('Due Date')</th>
                                 <th>@lang('User Name')</th>
                                 <th>@lang('Department')</th>
                                 <th>@lang('Task-Update')</th>
@@ -1201,16 +1202,22 @@
                         {!! Form::text('task_name', null, ['class' => 'form-control', 'required', 'placeholder' => __('Enter task name')]) !!}
                     </div>
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 {!! Form::label('start_date', __('Start Date') . ' & ' . __('Time')) !!}
                                 {!! Form::text('start_date', null, ['class' => 'form-control task-datetime-picker', 'id' => 'start_date', 'placeholder' => __('Select start date'), 'readonly']) !!}
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 {!! Form::label('end_date', __('End Date') . ' & ' . __('Time')) !!}
                                 {!! Form::text('end_date', null, ['class' => 'form-control task-datetime-picker', 'id' => 'end_date', 'placeholder' => __('Select end date'), 'readonly']) !!}
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                {!! Form::label('due_date', __('Due Date')) !!}
+                                <input type="date" name="due_date" id="due_date" class="form-control" value="">
                             </div>
                         </div>
                     </div>
@@ -1450,16 +1457,22 @@
                     </div>
 
                     <div class="row">
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label for="edit_start_date">@lang('Start Date') & @lang('Time')</label>
                                 <input type="text" class="form-control task-datetime-picker" name="start_date" id="edit_start_date" placeholder="@lang('Select start date')" readonly>
                             </div>
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-4">
                             <div class="form-group">
                                 <label for="edit_end_date">@lang('End Date') & @lang('Time')</label>
                                 <input type="text" class="form-control task-datetime-picker" name="end_date" id="edit_end_date" placeholder="@lang('Select end date')" readonly>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="edit_due_date">@lang('Due Date')</label>
+                                <input type="date" class="form-control" name="due_date" id="edit_due_date" value="">
                             </div>
                         </div>
                     </div>
@@ -1967,6 +1980,7 @@
                 remark: $('#edit_task_remark').val(),
                 start_date: startDate,
                 end_date: endDate,
+                due_date: $('#edit_due_date').val(),
                 user_ids: $('#edit_user_ids').val(),
                 tag_names: $('#edit_tag_names').val(),
                 priority: $('#edit_priority').val(),
@@ -2355,6 +2369,7 @@
                 { data: 'priority', name: 'priority', orderable: false, searchable: false },
                 { data: 'start_date', name: 'start_date', orderable: false, searchable: false },
                 { data: 'end_date', name: 'end_date', orderable: false, searchable: false },
+                { data: 'due_date', name: 'due_date', orderable: false, searchable: false },
                 { data: 'user_name', name: 'user_name', orderable: false, searchable: false },
                 { data: 'department', name: 'department', orderable: false, searchable: false },
                 { data: 'task_update', name: 'task_update', orderable: false, searchable: false },
@@ -2374,8 +2389,8 @@
                     title: projectName,
                     filename: projectFileName,
                     exportOptions: {
-                        // Export Sr No, Task Name, Status, Priority, Start Date, End Date, User Name, Department, Task-Update, Remark and Timeline (exclude Action column)
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                        // Export Sr No, Task Name, Status, Priority, Start Date, End Date, Due Date, User Name, Department, Task-Update, Remark and Timeline (exclude Action column)
+                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
                         format: {
                             body: function (data, row, column, node) {
                                 // Convert the Status checkbox HTML into human-readable text for export
@@ -2399,8 +2414,8 @@
                     title: projectName,
                     filename: projectFileName,
                     exportOptions: {
-                        // Export Sr No, Task Name, Status, Priority, Start Date, End Date, User Name, Department, Task-Update, Remark and Timeline (exclude Action column)
-                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+                        // Export Sr No, Task Name, Status, Priority, Start Date, End Date, Due Date, User Name, Department, Task-Update, Remark and Timeline (exclude Action column)
+                        columns: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
                         format: {
                             body: function (data, row, column, node) {
                                 if (column === 2) {
@@ -2462,7 +2477,7 @@
         // Double-click to edit tags or assigned users in column directly
         $(document).on('dblclick', '#project_tasks_table tbody td', function() {
             var colIdx = $(this).index();
-            if (colIdx === 1 || colIdx === 6) { // Task Name (contains tags) or User Name
+            if (colIdx === 1 || colIdx === 7) { // Task Name (contains tags) or User Name
                 var $row = $(this).closest('tr');
                 var $editBtn = $row.find('.edit-task-btn');
                 if ($editBtn.length) {
@@ -2471,7 +2486,7 @@
                     setTimeout(function() {
                         if (colIdx === 1) { // Task Name -> Focus Tags
                             $('#edit_tag_names').select2('open');
-                        } else if (colIdx === 6) { // User Name -> Focus Assigned Users
+                        } else if (colIdx === 7) { // User Name -> Focus Assigned Users
                             $('#edit_user_ids').select2('open');
                         }
                     }, 500); // 500ms delay to let the modal load and select2 initialize
@@ -2482,7 +2497,7 @@
         // Show tooltip on hover
         $(document).on('mouseenter', '#project_tasks_table tbody td', function() {
             var colIdx = $(this).index();
-            if (colIdx === 1 || colIdx === 6) {
+            if (colIdx === 1 || colIdx === 7) {
                 $(this).attr('title', 'Double click to edit');
             }
         });
@@ -2558,6 +2573,7 @@
             toggleEditTemplateFields();
             $('#edit_start_date').val($b.data('startDate'));
             $('#edit_end_date').val($b.data('endDate'));
+            $('#edit_due_date').val($b.data('dueDate') || '');
             
             // Set User IDs (Multi-select)
             var userIds = $b.data('user-ids') || $b.data('userIds') || $b.data('user-id');

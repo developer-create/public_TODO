@@ -242,6 +242,15 @@ class ProjectTask extends Model
             }
         }
 
+        if (\Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'due_date')
+            && \Illuminate\Support\Facades\Schema::hasColumn('essentials_to_dos', 'due_date')) {
+            $dueDate = ! empty($this->due_date) ? date('Y-m-d', strtotime($this->due_date)) : null;
+            $todoDueDate = ! empty($this->todo->due_date) ? date('Y-m-d', strtotime($this->todo->due_date)) : null;
+            if ($todoDueDate !== $dueDate) {
+                $todoData['due_date'] = $dueDate;
+            }
+        }
+
         try {
             // Only update if there are actual changes
             if (!empty($todoData)) {
@@ -270,7 +279,7 @@ class ProjectTask extends Model
         static::$syncing = true;
         
         try {
-            $todo = ToDo::create([
+            $todoPayload = [
                 'business_id' => $this->project->business_id,
                 'task' => $this->task_name,
                 'description' => $this->remark,
@@ -282,7 +291,11 @@ class ProjectTask extends Model
                 // a duplicate project_task before this task is linked via todo_id.
                 'project_checklist_id' => null,
                 'created_by' => auth()->user()->id ?? $this->project->created_by,
-            ]);
+            ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('essentials_to_dos', 'due_date')) {
+                $todoPayload['due_date'] = ! empty($this->due_date) ? date('Y-m-d', strtotime($this->due_date)) : null;
+            }
+            $todo = ToDo::create($todoPayload);
             
             // Link back to this project task
             $this->todo_id = $todo->id;

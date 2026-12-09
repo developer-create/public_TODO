@@ -166,12 +166,18 @@ class ToDo extends Model
         if ($has_task_status_text_column) {
             $projectTaskData['task_status_text'] = $this->status === 'Completed' ? 'complete' : ($this->status === 'In review' ? 'in_review' : 'incomplete');
         }
+        $has_due_date_column = \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'due_date');
+        $todoDueDate = ! empty($this->due_date) ? date('Y-m-d', strtotime($this->due_date)) : null;
+        if ($has_due_date_column) {
+            $projectTaskData['due_date'] = $todoDueDate;
+        }
 
         try {
             if ($this->projectTask) {
                 // Only update if values actually changed
                 $hasChanges = false;
                 $projectTask = $this->projectTask;
+                $projectTaskDueDate = ($has_due_date_column && ! empty($projectTask->due_date)) ? date('Y-m-d', strtotime($projectTask->due_date)) : null;
                 
                 if ($projectTask->task_name !== $this->task) {
                     $hasChanges = true;
@@ -182,6 +188,8 @@ class ToDo extends Model
                 } elseif ($projectTask->remark !== ($this->description ? strip_tags($this->description) : null)) {
                     $hasChanges = true;
                 } elseif ($projectTask->user_id != $userId) {
+                    $hasChanges = true;
+                } elseif ($has_due_date_column && $projectTaskDueDate !== $todoDueDate) {
                     $hasChanges = true;
                 }
                 
