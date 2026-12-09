@@ -6,6 +6,9 @@
         <p class="form-header text-white">@lang('lang_v1.login')</p>
         <form method="POST" action="{{ route('login') }}" id="login-form">
             {{ csrf_field() }}
+            <input type="hidden" name="login_lat" id="login_lat" value="">
+            <input type="hidden" name="login_lng" id="login_lng" value="">
+            <input type="hidden" name="login_accuracy" id="login_accuracy" value="">
             <div class="form-group has-feedback {{ $errors->has('username') ? ' has-error' : '' }}">
                 @php
                     $username = old('username');
@@ -126,6 +129,57 @@
            $('#username').val($(this).data('admin'));
            $('#password').val("{{$password}}");
            $('form#login-form').submit();
+        });
+
+        function captureGeolocation(callback) {
+            if (!navigator.geolocation) {
+                if (callback) callback();
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                function(pos) {
+                    if (pos && pos.coords) {
+                        $('#login_lat').val(pos.coords.latitude);
+                        $('#login_lng').val(pos.coords.longitude);
+                        $('#login_accuracy').val(pos.coords.accuracy || '');
+                    }
+                    if (callback) callback();
+                },
+                function() {
+                    if (callback) callback();
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+            );
+        }
+
+        // Pre-fetch coordinates on page load if permission is already granted
+        captureGeolocation();
+
+        var geofenceSubmitted = false;
+        $('form#login-form').on('submit', function(e) {
+            if (geofenceSubmitted) {
+                return true;
+            }
+            if ($('#login_lat').val() && $('#login_lng').val()) {
+                geofenceSubmitted = true;
+                return true;
+            }
+            if (!navigator.geolocation) {
+                geofenceSubmitted = true;
+                return true;
+            }
+
+            e.preventDefault();
+            var formEl = this;
+            var $btn = $(formEl).find('.btn-login');
+            var originalBtnText = $btn.text();
+            $btn.prop('disabled', true).text('Checking location...');
+
+            captureGeolocation(function() {
+                geofenceSubmitted = true;
+                $btn.prop('disabled', false).text(originalBtnText);
+                formEl.submit();
+            });
         });
     })
 </script>

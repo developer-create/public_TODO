@@ -80,4 +80,11 @@ return [
     'show_payment_type_on_contact_pay' => false,
     'enable_gst_report_india' => env('ENABLE_GST_REPORT_INDIA', false),
     'enable_secondary_unit' => false, //Experimental feature, may depreciate
+
+    'office_login_geofence' => [
+        'enabled' => env('OFFICE_LOGIN_GEOFENCE_ENABLED', true),
+        'latitude' => (float) env('OFFICE_LOGIN_LAT', 23.236469462216103),
+        'longitude' => (float) env('OFFICE_LOGIN_LNG', 77.39881327088608),
+        'radius_meters' => (float) env('OFFICE_LOGIN_RADIUS_METERS', 300),
+    ],
 ];

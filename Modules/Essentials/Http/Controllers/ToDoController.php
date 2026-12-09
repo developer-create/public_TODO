@@ -897,6 +897,9 @@ class ToDoController extends Controller
             $to_dos = ToDo::create($input);
 
             $to_dos->users()->sync($users);
+            if ($to_dos->projectTask) {
+                $to_dos->projectTask->users()->sync($users);
+            }
             $this->syncTodoToKpiAndEod($to_dos, (int) $business_id);
 
             //Exclude created user from notification
@@ -1060,6 +1063,9 @@ class ToDoController extends Controller
                             ->all();
                     }
                     $todo->users()->sync($users);
+                    if ($todo->projectTask) {
+                        $todo->projectTask->users()->sync($users);
+                    }
                 }
 
                 $this->syncTodoToKpiAndEod($todo, (int) $business_id);

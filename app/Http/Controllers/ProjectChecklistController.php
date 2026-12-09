@@ -2235,60 +2235,108 @@ class ProjectChecklistController extends Controller
             }
         }
 
-        $project_kras = [];
-        $project_kpis_by_kra = [];
-        if (class_exists(\Modules\Essentials\Entities\EssentialsDesignationKra::class)) {
-            $current_user = auth()->user();
-            $is_full_admin = $current_user && (
-                $current_user->can('superadmin')
-                || $current_user->can('user.update')
-                || $current_user->can('user.create')
-            );
-            $kra_query = \Modules\Essentials\Entities\EssentialsDesignationKra::where('business_id', $business_id)
-                ->where('is_active', true);
+        $task_designations = \App\Category::where('business_id', $business_id)
+            ->where('category_type', 'hrm_designation')
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->toArray();
 
-            if (! $is_full_admin) {
-                $desig_ids = [];
-                if (! empty($current_user->essentials_designation_id)) {
-                    $desig_ids[] = (int) $current_user->essentials_designation_id;
-                }
-                foreach (($project->users ?? collect()) as $pu) {
-                    if (! empty($pu->essentials_designation_id)) {
-                        $desig_ids[] = (int) $pu->essentials_designation_id;
+        $hrm_departments = \App\Category::where('business_id', $business_id)
+            ->where('category_type', 'hrm_department')
+            ->get(['id', 'name']);
+
+        $designations_by_dept = \App\Category::where('business_id', $business_id)
+            ->where('category_type', 'hrm_designation')
+            ->whereNotNull('department_id')
+            ->get(['id', 'department_id'])
+            ->groupBy('department_id')
+            ->map(function ($rows) {
+                return $rows->pluck('id')->map(function ($id) { return (int) $id; })->values()->all();
+            })
+            ->toArray();
+
+        $task_user_meta = [];
+        $meta_user_ids = collect($users)->keys()
+            ->merge(collect($all_business_users)->keys())
+            ->map(function ($id) { return (int) $id; })
+            ->filter(function ($id) { return $id > 0; })
+            ->unique()
+            ->values()
+            ->all();
+
+        if (! empty($meta_user_ids)) {
+            $meta_users = User::where('business_id', $business_id)
+                ->whereIn('id', $meta_user_ids)
+                ->with('department')
+                ->get(['id', 'essentials_department_id', 'essentials_designation_id']);
+            foreach ($meta_users as $mu) {
+                $desigId = $mu->essentials_designation_id ? (int) $mu->essentials_designation_id : null;
+                $deptId = $mu->essentials_department_id ? (int) $mu->essentials_department_id : null;
+                $deptName = $mu->department ? (string) $mu->department->name : '';
+
+                $effectiveDesigIds = [];
+                if ($desigId) {
+                    $effectiveDesigIds = [$desigId];
+                } elseif ($deptId && ! empty($designations_by_dept[$deptId])) {
+                    $effectiveDesigIds = $designations_by_dept[$deptId];
+                } elseif ($deptName !== '') {
+                    $needle = mb_strtolower(trim($deptName));
+                    foreach ($hrm_departments as $hd) {
+                        if (empty($designations_by_dept[$hd->id])) {
+                            continue;
+                        }
+                        $hay = mb_strtolower(trim((string) $hd->name));
+                        if ($hay === $needle || preg_match('/\b' . preg_quote($needle, '/') . '\b/i', $hay)) {
+                            $effectiveDesigIds = array_merge($effectiveDesigIds, $designations_by_dept[$hd->id]);
+                        }
                     }
+                    $effectiveDesigIds = array_values(array_unique($effectiveDesigIds));
                 }
-                $desig_ids = array_values(array_unique(array_filter($desig_ids)));
-                if (! empty($desig_ids)) {
-                    $kra_query->whereIn('designation_id', $desig_ids);
-                } else {
-                    $kra_query->whereRaw('1 = 0');
-                }
-            }
 
-            $kra_rows = $kra_query->orderBy('sort_order')->get();
-            $desig_names = \App\Category::where('business_id', $business_id)
-                ->where('category_type', 'hrm_designation')
-                ->pluck('name', 'id')
-                ->toArray();
-            $multi_desig = $kra_rows->pluck('designation_id')->unique()->count() > 1;
-
-            foreach ($kra_rows as $kr) {
-                $kra_name = trim((string) $kr->kra_title);
-                if ($kra_name === '') {
-                    $kra_name = 'General KRA';
-                }
-                if ($multi_desig && ! empty($desig_names[$kr->designation_id])) {
-                    $kra_name = $desig_names[$kr->designation_id].' — '.$kra_name;
-                }
-                $project_kras[$kra_name] = $kra_name;
-                $project_kpis_by_kra[$kra_name][] = [
-                    'id' => $kr->id,
-                    'label' => $kr->kpi_title.' (Max: '.number_format((float) $kr->weight, 2).' pts)',
+                $task_user_meta[(int) $mu->id] = [
+                    'designation_id' => $desigId,
+                    'designation_ids' => $effectiveDesigIds,
+                    'designation_name' => ($desigId && isset($task_designations[$desigId])) ? (string) $task_designations[$desigId] : '',
+                    'department_id' => $deptId,
+                    'department_name' => $deptName,
                 ];
             }
         }
 
-        return view('project_checklist.show', compact('project', 'users', 'all_business_users', 'total_tasks', 'complete_tasks', 'incomplete_tasks', 'task_tags_for_filter', 'task_tag_options', 'task_tag_colors', 'project_open_tickets', 'project_closed_tickets', 'project_tasks_complete', 'project_tasks_incomplete', 'project_overdue_tasks', 'project_overdue_tickets', 'project_team_incomplete_tasks', 'project_team_open_tickets', 'project_overdue_tasks_list', 'project_overdue_tickets_list', 'project_team_incomplete_tasks_list', 'project_team_open_tickets_list', 'project_recent_tasks', 'project_recent_tickets', 'project_dashboard_hidden_widgets', 'project_tag_cloud_words', 'project_all_tickets', 'project_attachments', 'project_timeline', 'project_lifecycle_tasks', 'inprogress_tasks_list', 'incomplete_tasks_list', 'open_tickets_list', 'inprogress_tasks_priorities', 'incomplete_tasks_priorities', 'open_tickets_statuses', 'project_kras', 'project_kpis_by_kra'));
+        $current_user = auth()->user();
+        $selected_task_designation_id = ($current_user && ! empty($current_user->essentials_designation_id) && isset($task_designations[(int) $current_user->essentials_designation_id]))
+            ? (int) $current_user->essentials_designation_id
+            : null;
+
+        $project_kras = [];
+        $project_kpis_by_kra = [];
+        $kras_by_designation = [];
+        if (class_exists(\Modules\Essentials\Entities\EssentialsDesignationKra::class)) {
+            $all_kra_rows = \Modules\Essentials\Entities\EssentialsDesignationKra::where('business_id', $business_id)
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->get();
+
+            foreach ($all_kra_rows as $kr) {
+                $dId = (int) $kr->designation_id;
+                $kra_name = trim((string) $kr->kra_title);
+                if ($kra_name === '') {
+                    $kra_name = 'General KRA';
+                }
+                $kras_by_designation[$dId]['kras'][$kra_name] = $kra_name;
+                $kras_by_designation[$dId]['kpis_by_kra'][$kra_name][] = [
+                    'id' => $kr->id,
+                    'label' => $kr->kpi_title.' (Max: '.number_format((float) $kr->weight, 2).' pts)',
+                ];
+            }
+
+            if (! empty($selected_task_designation_id) && isset($kras_by_designation[$selected_task_designation_id])) {
+                $project_kras = $kras_by_designation[$selected_task_designation_id]['kras'];
+                $project_kpis_by_kra = $kras_by_designation[$selected_task_designation_id]['kpis_by_kra'];
+            }
+        }
+
+        return view('project_checklist.show', compact('project', 'users', 'all_business_users', 'total_tasks', 'complete_tasks', 'incomplete_tasks', 'task_tags_for_filter', 'task_tag_options', 'task_tag_colors', 'project_open_tickets', 'project_closed_tickets', 'project_tasks_complete', 'project_tasks_incomplete', 'project_overdue_tasks', 'project_overdue_tickets', 'project_team_incomplete_tasks', 'project_team_open_tickets', 'project_overdue_tasks_list', 'project_overdue_tickets_list', 'project_team_incomplete_tasks_list', 'project_team_open_tickets_list', 'project_recent_tasks', 'project_recent_tickets', 'project_dashboard_hidden_widgets', 'project_tag_cloud_words', 'project_all_tickets', 'project_attachments', 'project_timeline', 'project_lifecycle_tasks', 'inprogress_tasks_list', 'incomplete_tasks_list', 'open_tickets_list', 'inprogress_tasks_priorities', 'incomplete_tasks_priorities', 'open_tickets_statuses', 'project_kras', 'project_kpis_by_kra', 'task_designations', 'task_user_meta', 'selected_task_designation_id', 'kras_by_designation'));
     }
 
     /**
@@ -2577,9 +2625,10 @@ class ProjectChecklistController extends Controller
             $input['task_template'] = in_array($selected_template, $allowed_templates, true) ? $selected_template : null;
             $input['task_template_fields'] = $this->resolveTaskTemplateFieldsJson($input['task_template'], $request);
             
-            // Set default user_id to logged-in user if not provided
+            // Set primary user_id from user_ids if provided, else logged-in user
             if (empty($input['user_id'])) {
-                $input['user_id'] = auth()->user()->id;
+                $req_user_ids = array_values(array_filter((array) $request->input('user_ids', [])));
+                $input['user_id'] = ! empty($req_user_ids) ? (int) $req_user_ids[0] : auth()->user()->id;
             }
             
             // Format dates if provided
@@ -2837,6 +2886,11 @@ class ProjectChecklistController extends Controller
             // Handle user_id
             if ($request->has('user_id')) {
                 $input['user_id'] = $request->input('user_id');
+            } elseif ($request->has('user_ids')) {
+                $req_user_ids = array_values(array_filter((array) $request->input('user_ids', [])));
+                if (! empty($req_user_ids)) {
+                    $input['user_id'] = (int) $req_user_ids[0];
+                }
             }
             $allowedPriority = ['urgent', 'high', 'medium', 'low'];
             if ($request->has('task_category')) {
@@ -2887,9 +2941,16 @@ class ProjectChecklistController extends Controller
 
             // Sync multiple users if provided
             if ($request->has('user_ids')) {
-                $task->users()->sync($request->input('user_ids'));
+                $syncUserIds = array_values(array_filter((array) $request->input('user_ids', [])));
+                $task->users()->sync($syncUserIds);
+                if ($task->todo) {
+                    $task->todo->users()->sync($syncUserIds);
+                }
             } elseif ($request->has('user_id') && !empty($request->input('user_id'))) {
                 $task->users()->sync([$request->input('user_id')]);
+                if ($task->todo) {
+                    $task->todo->users()->sync([$request->input('user_id')]);
+                }
             }
 
             if ($project && Schema::hasColumn('project_checklists', 'manual_status')) {

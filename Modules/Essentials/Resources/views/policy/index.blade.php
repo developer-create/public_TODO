@@ -25,12 +25,18 @@
             }
         }
     }
-    $companySignPath = 'https://akalptechnomediasolutions.com/checkin/public/img/photo_6228677124919332429_x-removebg-preview.png';
-    if (!empty($companySignPath)) {
-        if (filter_var($companySignPath, FILTER_VALIDATE_URL) || file_exists($companySignPath)) {
-            $signContent = @file_get_contents($companySignPath);
-            if ($signContent !== false) {
-                $companySignDataUri = 'data:image/png;base64,' . base64_encode($signContent);
+    $companySignCandidates = [
+        public_path('img/photo_6228677124919332429_x-removebg-preview.png'),
+        'https://akalptechnomediasolutions.com/checkin/public/img/photo_6228677124919332429_x-removebg-preview.png',
+    ];
+    foreach ($companySignCandidates as $companySignPath) {
+        if (!empty($companySignPath)) {
+            if (filter_var($companySignPath, FILTER_VALIDATE_URL) || file_exists($companySignPath)) {
+                $signContent = @file_get_contents($companySignPath);
+                if ($signContent !== false) {
+                    $companySignDataUri = 'data:image/png;base64,' . base64_encode($signContent);
+                    break;
+                }
             }
         }
     }
@@ -502,8 +508,8 @@
                                 <div class="col-md-6">
                                     <div class="form-group">
                                         <label>Upload Signature <span class="text-danger">*</span></label>
-                                        <input type="file" id="signature_upload" class="form-control" accept="image/*">
-                                        <small class="text-muted">Upload your signature image (JPG, PNG)</small>
+                                        <input type="file" id="signature_upload" class="form-control" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
+                                        <small class="text-muted">Upload your signature image (JPG, JPEG, PNG — Max 2MB)</small>
                                     </div>
                                     <div id="signature_preview" style="margin-top: 10px; display: none;">
                                         <img id="signature_img" src="" style="max-width: 200px; max-height: 100px; border: 1px solid #ddd; padding: 5px;">
@@ -1543,11 +1549,6 @@
                 return;
             }
 
-            if (!isAcknowledgementComplete(policyType)) {
-                alert('Please acknowledge all pages of this policy before downloading PDF.');
-                return;
-            }
-
             // Check if user has signed the policy before allowing download
             $.ajax({
                 url: '{{ route("policy.getUserSignature") }}',
@@ -1561,6 +1562,8 @@
                         // User has signed, allow download
                         var url = '{{ route("policy.downloadUserPolicyPdf") }}?user_id=' + userId + '&policy_type=' + policyType;
                         window.location.href = url;
+                    } else if (!isAcknowledgementComplete(policyType)) {
+                        alert('Please acknowledge all pages of this policy and upload signature before downloading PDF.');
                     } else {
                         // User has not signed
                         alert('Cannot download PDF. The selected user must sign and acknowledge the policy first.');
@@ -1572,18 +1575,41 @@
             });
         });
 
+        function validateSignatureFile(file) {
+            if (!file) return false;
+            var allowedTypes = ['image/jpeg', 'image/png'];
+            var ext = (file.name.split('.').pop() || '').toLowerCase();
+            if (allowedTypes.indexOf(file.type) === -1 || ['jpg', 'jpeg', 'png'].indexOf(ext) === -1) {
+                var msg = 'Only JPG, JPEG, or PNG signature images are allowed.';
+                if (typeof toastr !== 'undefined') toastr.error(msg); else alert(msg);
+                return false;
+            }
+            if (file.size > 2 * 1024 * 1024) {
+                var sizeMsg = 'Signature image size must not exceed 2 MB.';
+                if (typeof toastr !== 'undefined') toastr.error(sizeMsg); else alert(sizeMsg);
+                return false;
+            }
+            return true;
+        }
+
         // Handle signature file upload in All Policies section
         $(document).on('change', '.signature-file-input', function() {
-            var policyType = $(this).data('policy');
+            var $fileInput = $(this);
+            var policyType = $fileInput.data('policy');
             var file = this.files[0];
             
             if (!file) {
                 return;
             }
 
+            if (!validateSignatureFile(file)) {
+                $fileInput.val('');
+                return;
+            }
+
             if (!isAcknowledgementComplete(policyType)) {
                 alert('Please check acknowledgement on all policy pages first.');
-                $(this).val('');
+                $fileInput.val('');
                 return;
             }
             
@@ -1591,7 +1617,7 @@
             var userId = $('#user_filter_policies').val();
             if (!userId) {
                 alert('Please select a user first');
-                $(this).val(''); // Clear the file input
+                $fileInput.val(''); // Clear the file input
                 return;
             }
             
@@ -1616,28 +1642,44 @@
                 processData: false,
                 contentType: false,
                 success: function(response) {
-                    if (response.success) {
-                        // Hide upload button and show signature
-                        var uploadArea = $('#signature_upload_' + policyType);
-                        uploadArea.hide();
+                    var uploadArea = $('#signature_upload_' + policyType);
+                    if (response && response.success) {
+                        // Hide upload button & input, keep preview image visible
+                        uploadArea.find('.signature-file-input, .upload-btn').hide();
+                        uploadArea.find('.signature-file-input').prop('disabled', true);
+                        uploadArea.find('.signature-preview-img').show();
+                        if (response.signature) {
+                            uploadArea.find('.signature-preview-img').attr('src', getSignatureSrc(response));
+                        }
                         
                         // Update employee name and date
                         $('#employee_name_' + policyType).text(response.user_name || 'Employee Name');
                         $('#signature_date_' + policyType).text('Date: ' + response.signed_date);
                         
-                        // Auto-check acknowledgement checkbox
-                        var checkbox = $('input.policy-acknowledgement[data-policy="' + policyType + '"]');
-                        if (checkbox.length) {
-                            checkbox.prop('checked', true);
+                        // Lock acknowledgement checkboxes
+                        var checkboxes = $('input.policy-acknowledgement[data-policy="' + policyType + '"]');
+                        if (checkboxes.length) {
+                            checkboxes.prop('checked', true).prop('disabled', true);
+                            checkboxes.closest('.acknowledgement-box').css({
+                                'background-color': '#d4edda',
+                                'border-left-color': '#28a745'
+                            });
                         }
-                        
-                        // Clear file input
-                        $(this).val('');
+                        if (typeof toastr !== 'undefined') {
+                            toastr.success(response.message || 'Signature saved successfully!');
+                        }
+                    } else {
+                        uploadArea.find('.signature-preview-img').hide().attr('src', '');
+                        var errMsg = (response && response.message) ? response.message : 'Failed to save signature.';
+                        if (typeof toastr !== 'undefined') toastr.error(errMsg); else alert(errMsg);
                     }
+                    $fileInput.val('');
                 },
                 error: function(xhr) {
-                    alert('Error saving signature: ' + (xhr.responseJSON?.message || 'Unknown error'));
-                    $(this).val(''); // Clear the file input on error
+                    $('#signature_upload_' + policyType).find('.signature-preview-img').hide().attr('src', '');
+                    var errMsg = 'Error saving signature: ' + (xhr.responseJSON?.message || 'Unknown error');
+                    if (typeof toastr !== 'undefined') toastr.error(errMsg); else alert(errMsg);
+                    $fileInput.val(''); // Clear the file input on error
                 }
             });
         });

@@ -123,9 +123,9 @@
     @php
         $pdfLogoDataUri = null;
         $logoCandidates = [
+            public_path('img/Akalp-Png-2-e1774258833177.webp'),
             'https://akalptechnomediasolutions.com/checkin/public/img/Akalp-Png-2-e1774258833177.webp',
             'C:\\Users\\Akalp\\Downloads\\Akalp-Png-2-e1774258833177.webp',
-            public_path('img/Akalp-Png-2-e1774258833177.webp'),
         ];
         foreach ($logoCandidates as $logoPath) {
             if (!empty($logoPath)) {
@@ -152,24 +152,36 @@
         $totalPdfPages = $totalPages + ($isLeavePolicy ? 0 : 1);
 
         $signaturePath = null;
-        if($policy->user && $policy->user->signature_photo) {
-            $signaturePath = public_path('uploads/user_signatures/' . $policy->user->signature_photo);
-        } elseif(isset($policy->signature_photo) && $policy->signature_photo) {
+        if (isset($policy->signature_photo) && $policy->signature_photo && file_exists(public_path('uploads/policy_signatures/' . $policy->signature_photo))) {
             $signaturePath = public_path('uploads/policy_signatures/' . $policy->signature_photo);
+        } elseif ($policy->user && $policy->user->signature_photo && file_exists(public_path('uploads/user_signatures/' . $policy->user->signature_photo))) {
+            $signaturePath = public_path('uploads/user_signatures/' . $policy->user->signature_photo);
         }
         $signatureBase64 = null;
-        if($signaturePath && file_exists($signaturePath)) {
-            $imageData = base64_encode(file_get_contents($signaturePath));
-            $imageType = strtolower(pathinfo($signaturePath, PATHINFO_EXTENSION));
-            $signatureBase64 = 'data:image/' . ($imageType ?: 'png') . ';base64,' . $imageData;
+        if ($signaturePath && file_exists($signaturePath)) {
+            $sigContent = @file_get_contents($signaturePath);
+            if ($sigContent !== false) {
+                $imageType = strtolower(pathinfo($signaturePath, PATHINFO_EXTENSION));
+                $mimeType = ($imageType === 'jpg' || $imageType === 'jpeg') ? 'image/jpeg' : ('image/' . ($imageType ?: 'png'));
+                $signatureBase64 = 'data:' . $mimeType . ';base64,' . base64_encode($sigContent);
+            }
         }
 
-        $companySignPath = 'https://akalptechnomediasolutions.com/checkin/public/img/photo_6228677124919332429_x-removebg-preview.png';
+        $companySignCandidates = [
+            public_path('img/photo_6228677124919332429_x-removebg-preview.png'),
+            'https://akalptechnomediasolutions.com/checkin/public/img/photo_6228677124919332429_x-removebg-preview.png',
+        ];
         $companySignBase64 = null;
-        if (!empty($companySignPath)) {
-            // For URLs, we use file_get_contents directly; for local files we check existence
-            if (filter_var($companySignPath, FILTER_VALIDATE_URL) || file_exists($companySignPath)) {
-                $companySignBase64 = 'data:image/png;base64,' . base64_encode(file_get_contents($companySignPath));
+        foreach ($companySignCandidates as $companySignPath) {
+            if (!empty($companySignPath)) {
+                $isUrl = filter_var($companySignPath, FILTER_VALIDATE_URL);
+                if ($isUrl || file_exists($companySignPath)) {
+                    $companySignContent = @file_get_contents($companySignPath);
+                    if ($companySignContent !== false) {
+                        $companySignBase64 = 'data:image/png;base64,' . base64_encode($companySignContent);
+                        break;
+                    }
+                }
             }
         }
     @endphp

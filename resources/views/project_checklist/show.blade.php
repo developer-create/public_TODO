@@ -1198,8 +1198,44 @@
                 </div>
                 <div class="modal-body">
                     <div class="form-group">
+                        {!! Form::label('user_ids', __('Assigned To') . ':') !!}
+                        {!! Form::select('user_ids[]', $users, auth()->user()->id, ['class' => 'form-control select2', 'multiple', 'id' => 'task_user_ids', 'style' => 'width: 100%;']) !!}
+                        <script type="application/json" id="project_task_user_meta_json">{!! json_encode($task_user_meta ?? [], JSON_UNESCAPED_UNICODE) !!}</script>
+                        <script type="application/json" id="project_kras_by_designation_json">{!! json_encode($kras_by_designation ?? [], JSON_UNESCAPED_UNICODE) !!}</script>
+                    </div>
+                    <div class="form-group">
+                        {!! Form::label('task_department_display', __('Department') . ':') !!}
+                        <input type="text" id="task_department_display" class="form-control" readonly placeholder="@lang('Auto-fetched from Assigned To')">
+                    </div>
+                    <div class="form-group">
                         {!! Form::label('task_name', __('Task Name') . ':*') !!}
                         {!! Form::text('task_name', null, ['class' => 'form-control', 'required', 'placeholder' => __('Enter task name')]) !!}
+                    </div>
+                    <div class="form-group">
+                        {!! Form::label('task_category', __('Task Category')) !!}
+                        {!! Form::select('task_category', [
+                            '' => __('Please Select'),
+                            'Digital Marketing' => 'Digital Marketing',
+                            'Website' => 'Website',
+                            'Strategy' => 'Strategy',
+                            'Content Writing' => 'Content Writing',
+                            'Content Creation' => 'Content Creation',
+                            'Content Editing' => 'Content Editing',
+                            'Content Posting' => 'Content Posting',
+                            'Meta/Google Ads' => 'Meta/Google Ads',
+                            'IT' => 'IT',
+                        ], '', ['class' => 'form-control']) !!}
+                    </div>
+                    <div class="form-group">
+                        {!! Form::label('project_task_kra_select', 'KRA:') !!}
+                        {!! Form::select('kra_area_select', $project_kras ?? [], null, ['class' => 'form-control select2', 'id' => 'project_task_kra_select', 'placeholder' => __('messages.please_select'), 'style' => 'width: 100%;']) !!}
+                    </div>
+                    <div class="form-group">
+                        {!! Form::label('project_task_kra_kpi_id', 'KPI:') !!}
+                        <select name="kra_kpi_id" id="project_task_kra_kpi_id" class="form-control select2" style="width: 100%;">
+                            <option value="">@lang('messages.please_select')</option>
+                        </select>
+                        <script type="application/json" id="project_kpis_by_kra_json">{!! json_encode($project_kpis_by_kra ?? [], JSON_UNESCAPED_UNICODE) !!}</script>
                     </div>
                     <div class="row">
                         <div class="col-md-4">
@@ -1230,38 +1266,6 @@
                             'low' => __('Low'),
                         ], 'medium', ['class' => 'form-control']) !!}
                     </div>
-                    <div class="form-group">
-                        {!! Form::label('task_category', __('Task Category')) !!}
-                        {!! Form::select('task_category', [
-                            '' => __('Please Select'),
-                            'Digital Marketing' => 'Digital Marketing',
-                            'Website' => 'Website',
-                            'Strategy' => 'Strategy',
-                            'Content Writing' => 'Content Writing',
-                            'Content Creation' => 'Content Creation',
-                            'Content Editing' => 'Content Editing',
-                            'Content Posting' => 'Content Posting',
-                            'Meta/Google Ads' => 'Meta/Google Ads',
-                            'IT' => 'IT',
-                        ], '', ['class' => 'form-control']) !!}
-                    </div>
-                    <div class="form-group">
-                        {!! Form::label('user_ids', __('Assigned To') . ':') !!}
-                        {!! Form::select('user_ids[]', $users, auth()->user()->id, ['class' => 'form-control select2', 'multiple', 'id' => 'task_user_ids', 'style' => 'width: 100%;']) !!}
-                    </div>
-                    @if(!empty($project_kras))
-                    <div class="form-group">
-                        {!! Form::label('project_task_kra_select', 'KRA:') !!}
-                        {!! Form::select('kra_area_select', $project_kras, null, ['class' => 'form-control select2', 'id' => 'project_task_kra_select', 'placeholder' => __('messages.please_select'), 'style' => 'width: 100%;']) !!}
-                    </div>
-                    <div class="form-group">
-                        {!! Form::label('project_task_kra_kpi_id', 'KPI:') !!}
-                        <select name="kra_kpi_id" id="project_task_kra_kpi_id" class="form-control select2" style="width: 100%;">
-                            <option value="">@lang('messages.please_select')</option>
-                        </select>
-                        <script type="application/json" id="project_kpis_by_kra_json">{!! json_encode($project_kpis_by_kra ?? [], JSON_UNESCAPED_UNICODE) !!}</script>
-                    </div>
-                    @endif
                     <div class="form-group" id="task_template_wrapper" style="display:none;">
                         {!! Form::label('task_template', __('Task Template') . ':') !!}
                         {!! Form::select('task_template', [
@@ -2787,25 +2791,52 @@
             });
         }
 
-        function populateProjectTaskKpis(kraName) {
-            var $kpiSelect = $('#project_task_kra_kpi_id');
-            if (!$kpiSelect.length) return;
-            var kpisByKra = {};
+        var projectTaskKpisByKra = {};
+        (function initProjectTaskKpisCache() {
             var $jsonEl = $('#project_kpis_by_kra_json');
             if ($jsonEl.length) {
                 try {
-                    kpisByKra = JSON.parse($jsonEl.text() || '{}');
+                    projectTaskKpisByKra = JSON.parse($jsonEl.text() || '{}');
                 } catch (e) {
-                    kpisByKra = {};
+                    projectTaskKpisByKra = {};
                 }
             }
+        })();
+
+        var projectTaskUserMeta = {};
+        (function initProjectTaskUserMeta() {
+            var $metaEl = $('#project_task_user_meta_json');
+            if ($metaEl.length) {
+                try {
+                    projectTaskUserMeta = JSON.parse($metaEl.text() || '{}');
+                } catch (e) {
+                    projectTaskUserMeta = {};
+                }
+            }
+        })();
+
+        var projectKrasByDesignation = {};
+        (function initProjectKrasByDesignation() {
+            var $desigKraEl = $('#project_kras_by_designation_json');
+            if ($desigKraEl.length) {
+                try {
+                    projectKrasByDesignation = JSON.parse($desigKraEl.text() || '{}');
+                } catch (e) {
+                    projectKrasByDesignation = {};
+                }
+            }
+        })();
+
+        function populateProjectTaskKpis(kraName) {
+            var $kpiSelect = $('#project_task_kra_kpi_id');
+            if (!$kpiSelect.length) return;
             var placeholderText = @json(__('messages.please_select'));
             $kpiSelect.empty().append($('<option>', {
                 value: '',
                 text: placeholderText,
                 selected: true
             }));
-            var list = kraName && kpisByKra[kraName] ? kpisByKra[kraName] : [];
+            var list = kraName && projectTaskKpisByKra[kraName] ? projectTaskKpisByKra[kraName] : [];
             $.each(list, function(_, item) {
                 $kpiSelect.append($('<option>', {
                     value: item.id,
@@ -2814,6 +2845,80 @@
                 }));
             });
             $kpiSelect.val('').trigger('change.select2');
+        }
+
+        function populateProjectTaskKras(krasObj, newKpisByKra) {
+            projectTaskKpisByKra = newKpisByKra || {};
+            var $kraSelect = $('#project_task_kra_select');
+            if (!$kraSelect.length) return;
+            var placeholderText = @json(__('messages.please_select'));
+            $kraSelect.empty().append($('<option>', {
+                value: '',
+                text: placeholderText,
+                selected: true
+            }));
+            $.each(krasObj || {}, function(val, label) {
+                $kraSelect.append($('<option>', {
+                    value: val,
+                    text: label
+                }));
+            });
+            $kraSelect.val('').trigger('change.select2');
+            populateProjectTaskKpis('');
+        }
+
+        function syncTaskDeptAndKrasFromAssignedUsers() {
+            var selectedUsers = $('#task_user_ids').val() || [];
+            var $deptInput = $('#task_department_display');
+            if (!selectedUsers.length) {
+                $deptInput.val('');
+                populateProjectTaskKras({}, {});
+                return;
+            }
+
+            var deptNames = [];
+            var desigIds = [];
+            selectedUsers.forEach(function(uid) {
+                var meta = projectTaskUserMeta[String(uid)] || null;
+                if (!meta) return;
+                if (meta.department_name && deptNames.indexOf(meta.department_name) === -1) {
+                    deptNames.push(meta.department_name);
+                }
+                var userDesigIds = Array.isArray(meta.designation_ids) && meta.designation_ids.length
+                    ? meta.designation_ids
+                    : (meta.designation_id ? [meta.designation_id] : []);
+                userDesigIds.forEach(function(dId) {
+                    var key = String(dId);
+                    if (desigIds.indexOf(key) === -1) {
+                        desigIds.push(key);
+                    }
+                });
+            });
+
+            $deptInput.val(deptNames.length ? deptNames.join(', ') : '-');
+
+            var mergedKras = {};
+            var mergedKpisByKra = {};
+            desigIds.forEach(function(dId) {
+                var dData = projectKrasByDesignation[dId];
+                if (!dData) return;
+                $.each(dData.kras || {}, function(kKey, kLabel) {
+                    mergedKras[kKey] = kLabel;
+                });
+                $.each(dData.kpis_by_kra || {}, function(kKey, kpiList) {
+                    if (!mergedKpisByKra[kKey]) {
+                        mergedKpisByKra[kKey] = [];
+                    }
+                    (kpiList || []).forEach(function(item) {
+                        var exists = mergedKpisByKra[kKey].some(function(x) { return String(x.id) === String(item.id); });
+                        if (!exists) {
+                            mergedKpisByKra[kKey].push(item);
+                        }
+                    });
+                });
+            });
+
+            populateProjectTaskKras(mergedKras, mergedKpisByKra);
         }
 
         function initAddTaskModalSelects() {
@@ -2863,6 +2968,7 @@
         $('#addTaskModal').on('shown.bs.modal', function() {
             initTaskDateTimePickers();
             initAddTaskModalSelects();
+            syncTaskDeptAndKrasFromAssignedUsers();
             toggleTaskTemplateDropdown();
             toggleAddTemplateFields();
         });
@@ -2872,6 +2978,7 @@
         });
 
         $(document).on('change select2:select select2:unselect', '#task_user_ids', function () {
+            syncTaskDeptAndKrasFromAssignedUsers();
             toggleTaskTemplateDropdown();
         });
         $(document).on('change', '#task_template', function () {

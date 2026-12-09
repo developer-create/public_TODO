@@ -154,9 +154,10 @@ class ToDo extends Model
             'project_checklist_id' => $this->project_checklist_id,
             'task_name' => $this->task,
             'status' => $projectTaskStatus,
+            'priority' => $this->priority ?? 'medium',
             'remark' => $this->description ? strip_tags($this->description) : null,
-            'start_date' => $this->date ? date('Y-m-d', strtotime($this->date)) : null,
-            'end_date' => $this->end_date ? date('Y-m-d', strtotime($this->end_date)) : null,
+            'start_date' => $this->date ? date('Y-m-d H:i:s', strtotime($this->date)) : null,
+            'end_date' => $this->end_date ? date('Y-m-d H:i:s', strtotime($this->end_date)) : null,
             'user_id' => $userId,
             'todo_id' => $this->id,
             'review_status' => $reviewStatus,
@@ -171,6 +172,14 @@ class ToDo extends Model
         if ($has_due_date_column) {
             $projectTaskData['due_date'] = $todoDueDate;
         }
+        $has_task_category_column = \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'task_category');
+        if ($has_task_category_column) {
+            $projectTaskData['task_category'] = $this->task_category ?? null;
+        }
+        $has_kra_kpi_column = \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'kra_kpi_id');
+        if ($has_kra_kpi_column) {
+            $projectTaskData['kra_kpi_id'] = $this->kra_kpi_id ?? null;
+        }
 
         try {
             if ($this->projectTask) {
@@ -183,6 +192,8 @@ class ToDo extends Model
                     $hasChanges = true;
                 } elseif ($projectTask->status != $projectTaskStatus) {
                     $hasChanges = true;
+                } elseif (($projectTask->priority ?? 'medium') !== ($this->priority ?? 'medium')) {
+                    $hasChanges = true;
                 } elseif ($projectTask->review_status !== $reviewStatus) {
                     $hasChanges = true;
                 } elseif ($projectTask->remark !== ($this->description ? strip_tags($this->description) : null)) {
@@ -190,6 +201,10 @@ class ToDo extends Model
                 } elseif ($projectTask->user_id != $userId) {
                     $hasChanges = true;
                 } elseif ($has_due_date_column && $projectTaskDueDate !== $todoDueDate) {
+                    $hasChanges = true;
+                } elseif ($has_task_category_column && $projectTask->task_category !== ($this->task_category ?? null)) {
+                    $hasChanges = true;
+                } elseif ($has_kra_kpi_column && (int) ($projectTask->kra_kpi_id ?? 0) !== (int) ($this->kra_kpi_id ?? 0)) {
                     $hasChanges = true;
                 }
                 

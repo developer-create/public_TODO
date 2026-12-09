@@ -121,6 +121,52 @@ class LoginController extends Controller
                 );
         }
 
+        $geofence = config('constants.office_login_geofence', []);
+        if (! empty($geofence['enabled']) && strcasecmp(trim((string) ($user->employment_type ?? '')), 'Office') === 0) {
+            $rawLat = $request->input('login_lat');
+            $rawLng = $request->input('login_lng');
+
+            if ($rawLat === null || $rawLat === '' || $rawLng === null || $rawLng === '' || ! is_numeric($rawLat) || ! is_numeric($rawLng)) {
+                \Auth::logout();
+
+                return redirect('/login')
+                    ->withInput($request->only('username', 'remember'))
+                    ->with('status', [
+                        'success' => 0,
+                        'msg' => 'Office users ke liye browser location allow karna zaroori hai. Kripya location permission allow karke dobara login karein.',
+                    ]);
+            }
+
+            $userLat = (float) $rawLat;
+            $userLng = (float) $rawLng;
+            if ($userLat < -90 || $userLat > 90 || $userLng < -180 || $userLng > 180) {
+                \Auth::logout();
+
+                return redirect('/login')
+                    ->withInput($request->only('username', 'remember'))
+                    ->with('status', [
+                        'success' => 0,
+                        'msg' => 'Invalid location coordinates received. Kripya dobara login karein.',
+                    ]);
+            }
+
+            $officeLat = (float) ($geofence['latitude'] ?? 23.236469462216103);
+            $officeLng = (float) ($geofence['longitude'] ?? 77.39881327088608);
+            $maxRadius = (float) ($geofence['radius_meters'] ?? 300);
+            $distanceMeters = $this->calculateDistanceMeters($userLat, $userLng, $officeLat, $officeLng);
+
+            if ($distanceMeters > $maxRadius) {
+                \Auth::logout();
+
+                return redirect('/login')
+                    ->withInput($request->only('username', 'remember'))
+                    ->with('status', [
+                        'success' => 0,
+                        'msg' => 'Aap office location ke ' . (int) round($maxRadius) . 'm range se bahar hain (Current distance: ' . (int) round($distanceMeters) . 'm). Office users sirf office range se hi login kar sakte hain.',
+                    ]);
+            }
+        }
+
         if (! empty($user->dob)) {
             try {
                 $tz = optional($user->business)->time_zone ?: config('app.timezone');
@@ -149,5 +195,23 @@ class LoginController extends Controller
         }
 
         return '/home';
+    }
+
+    /**
+     * Calculate great-circle distance in meters between two lat/lng points (Haversine).
+     */
+    protected function calculateDistanceMeters(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $earthRadius = 6371000.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+            * sin($dLon / 2) * sin($dLon / 2);
+
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return $earthRadius * $c;
     }
 }

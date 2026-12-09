@@ -284,6 +284,9 @@ class EssentialsPolicyController extends Controller
             // Handle signature photo upload
             if ($request->hasFile('signature_photo')) {
                 $file = $request->file('signature_photo');
+                if ($err = $this->validateSignatureFile($file)) {
+                    return redirect()->back()->with('status', ['success' => 0, 'msg' => $err]);
+                }
                 $filename = time() . '_' . $file->getClientOriginalName();
                 $file->move(public_path('uploads/policy_signatures'), $filename);
                 $input['signature_photo'] = $filename;
@@ -391,12 +394,15 @@ class EssentialsPolicyController extends Controller
 
             // Handle signature photo upload
             if ($request->hasFile('signature_photo')) {
+                $file = $request->file('signature_photo');
+                if ($err = $this->validateSignatureFile($file)) {
+                    return redirect()->back()->with('status', ['success' => 0, 'msg' => $err]);
+                }
                 // Delete old signature if exists
                 if ($policy->signature_photo && file_exists(public_path('uploads/policy_signatures/' . $policy->signature_photo))) {
                     unlink(public_path('uploads/policy_signatures/' . $policy->signature_photo));
                 }
 
-                $file = $request->file('signature_photo');
                 $filename = time() . '_' . $file->getClientOriginalName();
                 $file->move(public_path('uploads/policy_signatures'), $filename);
                 $input['signature_photo'] = $filename;
@@ -624,7 +630,11 @@ class EssentialsPolicyController extends Controller
         $policy_type = $request->input('policy_type');
 
         if (!$user_id || !$policy_type) {
-            return response()->json(['success' => false, 'message' => 'User and policy type required']);
+            return response()->json(['success' => false, 'message' => 'User and policy type required'], 422);
+        }
+
+        if (!array_key_exists($policy_type, EssentialsPolicy::$policy_types)) {
+            return response()->json(['success' => false, 'message' => 'Invalid policy type.'], 422);
         }
 
         if (!$this->canAccessPolicyUser($business_id, $user_id)) {
@@ -654,6 +664,37 @@ class EssentialsPolicyController extends Controller
     /**
      * Save user signature
      */
+    /**
+     * Validate uploaded signature image (JPG/JPEG/PNG, max 2MB, valid image).
+     */
+    private function validateSignatureFile($file): ?string
+    {
+        if (! $file || ! $file->isValid()) {
+            return 'Invalid signature file uploaded.';
+        }
+
+        $ext = strtolower((string) $file->getClientOriginalExtension());
+        $mime = strtolower((string) $file->getMimeType());
+        $allowedExts = ['jpg', 'jpeg', 'png'];
+        $allowedMimes = ['image/jpeg', 'image/png'];
+
+        if (! in_array($ext, $allowedExts, true) || ! in_array($mime, $allowedMimes, true)) {
+            return 'Only JPG, JPEG, or PNG signature images are allowed.';
+        }
+
+        $maxBytes = 2 * 1024 * 1024; // 2 MB
+        if ((int) $file->getSize() > $maxBytes) {
+            return 'Signature image size must not exceed 2 MB.';
+        }
+
+        $realPath = $file->getRealPath();
+        if (! $realPath || @getimagesize($realPath) === false) {
+            return 'Uploaded file is not a valid image.';
+        }
+
+        return null;
+    }
+
     public function saveSignature(Request $request)
     {
         $business_id = $request->session()->get('user.business_id');
@@ -661,7 +702,11 @@ class EssentialsPolicyController extends Controller
         $policy_type = $request->input('policy_type');
 
         if (!$user_id || !$policy_type) {
-            return response()->json(['success' => false, 'message' => 'User and policy type required']);
+            return response()->json(['success' => false, 'message' => 'User and policy type required'], 422);
+        }
+
+        if (!array_key_exists($policy_type, EssentialsPolicy::$policy_types)) {
+            return response()->json(['success' => false, 'message' => 'Invalid policy type.'], 422);
         }
 
         if (!$this->canAccessPolicyUser($business_id, $user_id)) {
@@ -693,10 +738,9 @@ class EssentialsPolicyController extends Controller
             // Handle signature upload to policy storage
             if ($request->hasFile('signature')) {
                 $file = $request->file('signature');
-                
-                // Validate file
-                if (!$file->isValid()) {
-                    return response()->json(['success' => false, 'message' => 'Invalid file uploaded']);
+
+                if ($err = $this->validateSignatureFile($file)) {
+                    return response()->json(['success' => false, 'message' => $err], 422);
                 }
 
                 // Create directory if not exists

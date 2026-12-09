@@ -226,6 +226,22 @@ class ProjectTask extends Model
 
         if (! empty($this->kra_kpi_id) && (int) ($this->todo->kra_kpi_id ?? 0) !== (int) $this->kra_kpi_id) {
             $todoData['kra_kpi_id'] = (int) $this->kra_kpi_id;
+        } elseif (empty($this->kra_kpi_id) && ! empty($this->todo->kra_kpi_id)) {
+            $todoData['kra_kpi_id'] = null;
+        }
+
+        if ($this->priority && $this->todo->priority !== $this->priority) {
+            $todoData['priority'] = $this->priority;
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'task_category')
+            && \Illuminate\Support\Facades\Schema::hasColumn('essentials_to_dos', 'task_category')
+            && $this->todo->task_category !== $this->task_category) {
+            $todoData['task_category'] = $this->task_category;
+        }
+
+        if ((int) ($this->todo->project_checklist_id ?? 0) !== (int) ($this->project_checklist_id ?? 0)) {
+            $todoData['project_checklist_id'] = $this->project_checklist_id ?: null;
         }
         
         if ($this->start_date) {
@@ -284,6 +300,7 @@ class ProjectTask extends Model
                 'task' => $this->task_name,
                 'description' => $this->remark,
                 'status' => $this->status ? 'Completed' : 'Incomplete',
+                'priority' => $this->priority ?? 'medium',
                 'date' => $this->start_date,
                 'end_date' => $this->end_date,
                 'kra_kpi_id' => $this->kra_kpi_id ?? null,
@@ -292,6 +309,9 @@ class ProjectTask extends Model
                 'project_checklist_id' => null,
                 'created_by' => auth()->user()->id ?? $this->project->created_by,
             ];
+            if (\Illuminate\Support\Facades\Schema::hasColumn('essentials_to_dos', 'task_category')) {
+                $todoPayload['task_category'] = $this->task_category ?? null;
+            }
             if (\Illuminate\Support\Facades\Schema::hasColumn('essentials_to_dos', 'due_date')) {
                 $todoPayload['due_date'] = ! empty($this->due_date) ? date('Y-m-d', strtotime($this->due_date)) : null;
             }
@@ -305,9 +325,13 @@ class ProjectTask extends Model
             $todo->project_checklist_id = $this->project_checklist_id;
             $todo->saveQuietly();
             
-            // Assign user if present
-            if ($this->user_id) {
-                $todo->users()->sync([$this->user_id]);
+            // Assign users if present
+            $taskUserIds = $this->users()->pluck('users.id')->toArray();
+            if (empty($taskUserIds) && $this->user_id) {
+                $taskUserIds = [$this->user_id];
+            }
+            if (!empty($taskUserIds)) {
+                $todo->users()->sync($taskUserIds);
             }
         } catch (\Throwable $e) {
             \Log::error('ProjectTask createTodoFromTask failed', [
