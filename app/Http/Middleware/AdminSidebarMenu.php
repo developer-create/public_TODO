@@ -36,6 +36,15 @@ class AdminSidebarMenu
             $alerts_title = 'Alerts <span class="label ' . $alerts_badge_class . ' pull-right akalp-alerts-sidebar-badge" style="font-size:11px;padding:2px 6px;border-radius:6px;margin-top:2px;">' . $alerts_unread_count . '</span>';
             $menu->url(action([\App\Http\Controllers\AlertsController::class, 'index']), $alerts_title, ['icon' => 'fa fas fa-bell', 'active' => request()->segment(1) == 'alerts'])->order(4);
 
+            //Tutorials
+            if ($is_admin || auth()->user()->hasAnyPermission(['tutorial.view', 'tutorial.create', 'tutorial.update', 'tutorial.delete'])) {
+                $menu->url(
+                    action([\App\Http\Controllers\TutorialController::class, 'index']),
+                    __('Tutorials'),
+                    ['icon' => 'fa fas fa-play-circle', 'active' => request()->segment(1) == 'tutorials']
+                )->order(4);
+            }
+
             //Home
             $menu->url(action([\App\Http\Controllers\HomeController::class, 'index']), __('home.home'), ['icon' => 'fa fas fa-tachometer-alt', 'active' => request()->segment(1) == 'home'])->order(5);
 

@@ -349,7 +349,7 @@ class EodPerformanceUtil
                 'status' => $t->status ?: 'In progress',
                 'time_spend' => $time_spend,
                 'completion_date' => $completion_date,
-                'remarks' => $plain_desc !== '' ? $plain_desc : '-',
+                'remarks' => '',
             ];
         }
 
@@ -371,7 +371,7 @@ class EodPerformanceUtil
                 'status' => $status_label,
                 'time_spend' => '-',
                 'completion_date' => $completion_date,
-                'remarks' => ! empty($pt->remark) ? $pt->remark : '-',
+                'remarks' => '',
             ];
         }
 

@@ -483,6 +483,13 @@
             </div>
 
             @include('home.partials.birthdays_widget')
+            @if(auth()->user()->can('superadmin') || auth()->user()->hasRole('Admin#' . session('user.business_id')) || (int) (auth()->user()->roleId ?? 0) === 1 || auth()->user()->hasAnyPermission(['tutorial.view', 'tutorial.create', 'tutorial.update', 'tutorial.delete']))
+                <div class="col-md-4 col-sm-6 col-xs-12" style="display:flex; justify-content:flex-end; align-items:flex-start;">
+                    <a href="{{ route('tutorials.index') }}" class="btn btn-primary btn-sm" style="border-radius:8px; padding:8px 16px; font-weight:600; box-shadow:0 2px 6px rgba(0,0,0,0.15);">
+                        <i class="fas fa-play-circle"></i> @lang('Tutorials')
+                    </a>
+                </div>
+            @endif
         @endif
     </div>
 

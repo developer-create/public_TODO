@@ -113,6 +113,43 @@
         <hr>
 
         <div class="row check_group">
+        <div class="col-md-3">
+          <h4>Tutorials</h4>
+        </div>
+        <div class="col-md-9">
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'tutorial.view', false, [ 'class' => 'input-icheck']); !!} View tutorials
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'tutorial.create', false, [ 'class' => 'input-icheck']); !!} Create / Upload tutorials
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'tutorial.update', false, [ 'class' => 'input-icheck']); !!} Edit tutorials
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'tutorial.delete', false, [ 'class' => 'input-icheck']); !!} Delete tutorials
+              </label>
+            </div>
+          </div>
+        </div>
+        </div>
+        <hr>
+
+        <div class="row check_group">
         <div class="col-md-1">
           <h4>Ecommerce &amp; Sales CRM</h4>
         </div>

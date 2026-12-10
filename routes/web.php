@@ -650,6 +650,11 @@ Route::post('/reports/stock-report-product-pdf', [ReportController::class, 'getS
     Route::get('/alerts', [\App\Http\Controllers\AlertsController::class, 'index'])->name('alerts.index');
     Route::get('/alerts/{id}/open', [\App\Http\Controllers\AlertsController::class, 'open'])->name('alerts.open');
     Route::post('/alerts/{id}/read', [\App\Http\Controllers\AlertsController::class, 'markRead'])->name('alerts.read');
+
+    Route::get('/tutorials', [\App\Http\Controllers\TutorialController::class, 'index'])->name('tutorials.index');
+    Route::post('/tutorials', [\App\Http\Controllers\TutorialController::class, 'store'])->name('tutorials.store');
+    Route::post('/tutorials/{id}/update', [\App\Http\Controllers\TutorialController::class, 'update'])->name('tutorials.update');
+    Route::delete('/tutorials/{id}', [\App\Http\Controllers\TutorialController::class, 'destroy'])->name('tutorials.destroy');
     Route::post('/alerts/mark-all-read', [\App\Http\Controllers\AlertsController::class, 'markAllRead'])->name('alerts.mark_all_read');
 });
 
