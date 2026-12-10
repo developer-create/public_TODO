@@ -365,8 +365,19 @@ class KraKpiController extends Controller
 
         $dwr = $eod_report->summary_json['daily_work_report'] ?? [];
 
+        $desigName = '';
+        if (! empty($target_user->essentials_designation_id)) {
+            $desigName = (string) (\App\Category::where('id', $target_user->essentials_designation_id)->value('name') ?? '');
+        }
+        if ($desigName === '' && ! empty($dwr['header']['designation'])) {
+            $desigName = (string) $dwr['header']['designation'];
+        }
+        $viewName = (stripos($desigName, 'media supervisor') !== false)
+            ? 'essentials::hrm.eod_media_supervisor_report'
+            : 'essentials::hrm.eod_daily_work_report';
+
         return response()
-            ->view('essentials::hrm.eod_daily_work_report', compact('eod_report', 'dwr', 'target_user', 'date_obj'))
+            ->view($viewName, compact('eod_report', 'dwr', 'target_user', 'date_obj'))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
@@ -559,6 +570,20 @@ class KraKpiController extends Controller
                 'approved_by' => trim((string) ($sig_in['approved_by'] ?? '')),
             ],
         ];
+
+        if ($request->has('media_targets')) {
+            $dwr['media_targets'] = array_values((array) $request->input('media_targets', []));
+        }
+        if ($request->has('media_work_summary')) {
+            $dwr['media_work_summary'] = array_map(function ($v) {
+                return trim((string) $v);
+            }, (array) $request->input('media_work_summary', []));
+        }
+        if ($request->has('media_management_summary')) {
+            $dwr['media_management_summary'] = array_map(function ($v) {
+                return trim((string) $v);
+            }, (array) $request->input('media_management_summary', []));
+        }
 
         $summary = is_array($eod_report->summary_json) ? $eod_report->summary_json : [];
         $summary['daily_work_report'] = $dwr;
