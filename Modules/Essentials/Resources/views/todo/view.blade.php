@@ -13,11 +13,11 @@
 						<small><code>({{$todo->task_id}})</code></small> {{$todo->task}}
 					</h4>
 					<div class="box-tools pull-right">
-						@can('essentials.edit_todos')
+						@if(auth()->user()->can('essentials.edit_todos') || $todo->users->contains('id', auth()->id()) || (int) $todo->created_by === (int) auth()->id())
 						<button type="button" class="btn btn-sm btn-primary" data-toggle="modal" data-target="#update_task_status_modal" onclick="setTaskIdForStatusUpdate({{$todo->id}}, '{{$todo->status}}')">
 							<i class="fa fa-edit"></i> @lang('essentials::lang.change_status')
 						</button>
-						@endcan
+						@endif
 					</div>
 				</div>
 				<div class="box-body">

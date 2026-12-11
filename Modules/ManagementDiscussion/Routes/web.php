@@ -17,6 +17,8 @@ Route::middleware(['web', 'authh', 'auth', 'SetSessionData', 'language', 'timezo
     Route::get('management-discussion/reports/{type}', [ReportController::class, 'show'])->name('management_discussion.reports.show');
 
     Route::post('management-discussion/discussions/{id}/notes', [DiscussionController::class, 'addNote'])->name('management_discussion.discussions.notes');
+    Route::get('management-discussion/discussions/{id}/download-document', [DiscussionController::class, 'downloadDiscussionDocument'])->name('management_discussion.discussions.download_document');
+    Route::get('management-discussion/notes/{noteId}/download-document', [DiscussionController::class, 'downloadNoteDocument'])->name('management_discussion.notes.download_document');
     Route::resource('management-discussion/discussions', DiscussionController::class)->names('management_discussion.discussions');
 
     Route::post('management-discussion/decisions/{id}/approve', [DecisionController::class, 'approve'])->name('management_discussion.decisions.approve');

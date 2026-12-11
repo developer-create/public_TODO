@@ -47,5 +47,16 @@
                 {!! Form::textarea('minutes', $isEdit ? $discussion->minutes : null, ['class' => 'form-control', 'rows' => 4, 'placeholder' => 'Enter description / discussion details']) !!}
             </div>
         </div>
+        <div class="col-md-12">
+            <div class="form-group">
+                {!! Form::label('document', 'Document (optional, Max 20MB)') !!}
+                <input type="file" name="document" id="document" class="form-control">
+                @if($isEdit && !empty($discussion->document_path))
+                    <small class="text-muted" style="display:block; margin-top:4px;">
+                        Current: <a href="{{ route('management_discussion.discussions.download_document', $discussion->id) }}" target="_blank">{{ $discussion->document_name ?: basename($discussion->document_path) }}</a>
+                    </small>
+                @endif
+            </div>
+        </div>
     </div>
 </div>

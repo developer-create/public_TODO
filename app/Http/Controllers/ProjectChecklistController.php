@@ -67,7 +67,7 @@ class ProjectChecklistController extends Controller
             $currentUser = auth()->user();
             $user_id = $currentUser->id;
             $user_role_id = $currentUser->roleId ?? 0;
-            if ($user_role_id == 14) {
+            if ($user_role_id == 14 || $currentUser->can('project_checklist.view_location_project_tasks')) {
                 if (!$currentUser->can('access_all_locations')) {
                     $permitted_locations = $currentUser->permitted_locations($business_id);
                     if ($permitted_locations != 'all' && !empty($permitted_locations)) {
@@ -92,7 +92,7 @@ class ProjectChecklistController extends Controller
                 }
             }
 
-            if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+            if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14 && ! $currentUser->can('project_checklist.view_location_project_tasks')) {
                 $projects->visibleToUser((int) auth()->id());
             }
 
@@ -338,7 +338,7 @@ class ProjectChecklistController extends Controller
         $currentUser = auth()->user();
         $current_user_id = request()->session()->get('user.id');
         $user_role_id = $currentUser->roleId ?? 0;
-        if ($user_role_id == 14) {
+        if ($user_role_id == 14 || $currentUser->can('project_checklist.view_location_project_tasks')) {
             if (! $currentUser->can('access_all_locations')) {
                 $permitted_locations = $currentUser->permitted_locations($business_id);
                 if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
@@ -363,7 +363,7 @@ class ProjectChecklistController extends Controller
             }
         }
 
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14 && ! $currentUser->can('project_checklist.view_location_project_tasks')) {
             $projectsQuery->whereUserIsAssignedOrObserver((int) request()->session()->get('user.id'));
         }
 
@@ -421,16 +421,31 @@ class ProjectChecklistController extends Controller
         $tasksQuery = ProjectTask::whereHas('project', function ($q) use ($business_id) {
             $q->where('business_id', $business_id);
         });
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
-            $tasksQuery->whereHas('project', function ($q) use ($current_user_id) {
-                $q->whereUserIsAssignedOrObserver($current_user_id);
-            });
-        }
-        if ($user_role_id == 14 && ! $currentUser->can('access_all_locations')) {
-            $permitted_locations = $currentUser->permitted_locations($business_id);
-            if ($permitted_locations !== 'all' && ! empty($permitted_locations)) {
-                $tasksQuery->whereHas('assignedUser', function ($q) use ($permitted_locations) {
-                    $q->whereIn('location_id', (array) $permitted_locations);
+        $isAdminDash = $currentUser && ($currentUser->can('superadmin') || $currentUser->hasRole('Admin#'.$business_id) || (int) ($currentUser->roleId ?? 0) === 1);
+        if (! $isAdminDash) {
+            $canViewLocationTasks = $currentUser->can('project_checklist.view_location_project_tasks') || $user_role_id == 14;
+            $canViewAllProjectTasks = $currentUser->can('project_checklist.view_my_project_tasks');
+            $canViewOnlyMyAssigned = $currentUser->can('project_checklist.view_my_assigned_tasks');
+
+            if (! $currentUser->can('project_checklist.view_all') && $user_role_id != 14 && ! $canViewLocationTasks) {
+                $tasksQuery->whereHas('project', function ($q) use ($current_user_id) {
+                    $q->whereUserIsAssignedOrObserver($current_user_id);
+                });
+            }
+
+            if ($canViewLocationTasks && ! $currentUser->can('access_all_locations')) {
+                $permitted_locations = $currentUser->permitted_locations($business_id);
+                if ($permitted_locations !== 'all' && ! empty($permitted_locations)) {
+                    $tasksQuery->whereHas('assignedUser', function ($q) use ($permitted_locations) {
+                        $q->whereIn('location_id', (array) $permitted_locations);
+                    });
+                }
+            } elseif (! $canViewAllProjectTasks && $canViewOnlyMyAssigned) {
+                $tasksQuery->where(function ($q) use ($current_user_id) {
+                    $q->where('project_tasks.user_id', $current_user_id)
+                        ->orWhereHas('users', function ($uq) use ($current_user_id) {
+                            $uq->where('users.id', $current_user_id);
+                        });
                 });
             }
         }
@@ -446,7 +461,7 @@ class ProjectChecklistController extends Controller
         $ticketsQuery = ProjectTaskTicket::whereHas('task.project', function ($q) use ($business_id) {
             $q->where('business_id', $business_id);
         });
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14 && ! $currentUser->can('project_checklist.view_location_project_tasks')) {
             $ticketsQuery->whereHas('task.project', function ($q) use ($current_user_id) {
                 $q->whereUserIsAssignedOrObserver($current_user_id);
             });
@@ -1338,18 +1353,31 @@ class ProjectChecklistController extends Controller
                 });
             }
             
-            // Location-based filtering for tasks for subadmins
-            if ($user_role_id == 14 && ! $current_user->can('access_all_locations')) {
-                $permitted_locations = $current_user->permitted_locations($business_id);
-                if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
-                    $tasks->where(function ($q) use ($permitted_locations) {
-                        $q->whereIn('u.location_id', $permitted_locations)
-                            ->orWhereHas('users', function ($uq) use ($permitted_locations) {
-                                $uq->whereIn('location_id', $permitted_locations);
-                            })
-                            ->orWhere(function ($q2) {
-                                $q2->whereNull('project_tasks.user_id')
-                                    ->whereDoesntHave('users');
+            // Role-permission-based task visibility scope
+            if (! $is_admin && ! $current_user->can('superadmin')) {
+                $canViewLocationTasks = $current_user->can('project_checklist.view_location_project_tasks') || $user_role_id == 14;
+                $canViewAllProjectTasks = $current_user->can('project_checklist.view_my_project_tasks');
+                $canViewOnlyMyAssigned = $current_user->can('project_checklist.view_my_assigned_tasks');
+
+                if ($canViewLocationTasks && ! $current_user->can('access_all_locations')) {
+                    $permitted_locations = $current_user->permitted_locations($business_id);
+                    if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
+                        $tasks->where(function ($q) use ($permitted_locations) {
+                            $q->whereIn('u.location_id', $permitted_locations)
+                                ->orWhereHas('users', function ($uq) use ($permitted_locations) {
+                                    $uq->whereIn('location_id', $permitted_locations);
+                                })
+                                ->orWhere(function ($q2) {
+                                    $q2->whereNull('project_tasks.user_id')
+                                        ->whereDoesntHave('users');
+                                });
+                        });
+                    }
+                } elseif (! $canViewAllProjectTasks && $canViewOnlyMyAssigned) {
+                    $tasks->where(function ($q) use ($current_user_id) {
+                        $q->where('project_tasks.user_id', $current_user_id)
+                            ->orWhereHas('users', function ($uq) use ($current_user_id) {
+                                $uq->where('users.id', $current_user_id);
                             });
                     });
                 }
@@ -3124,7 +3152,7 @@ class ProjectChecklistController extends Controller
         // Exclude admin-created projects for subadmins
         $currentUser = auth()->user();
         $user_role_id = $currentUser->roleId ?? 0;
-        if ($user_role_id == 14) {
+        if ($user_role_id == 14 || $currentUser->can('project_checklist.view_location_project_tasks')) {
             if (!$currentUser->can('access_all_locations')) {
                 $permitted_locations = $currentUser->permitted_locations($business_id);
                 if ($permitted_locations != 'all' && !empty($permitted_locations)) {
@@ -3152,7 +3180,7 @@ class ProjectChecklistController extends Controller
         }
 
         // If user does not have permission to view all projects, limit tasks to projects assigned to them
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14 && ! $currentUser->can('project_checklist.view_location_project_tasks')) {
             $user_id = (int) auth()->id();
             $tasksQuery->whereHas('project', function ($q) use ($user_id) {
                 $q->whereUserIsAssignedOrObserver($user_id);
@@ -3187,7 +3215,7 @@ class ProjectChecklistController extends Controller
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc');
 
-        if ($user_role_id == 14) {
+        if ($user_role_id == 14 || $currentUser->can('project_checklist.view_location_project_tasks')) {
             if (!$currentUser->can('access_all_locations')) {
                 $permitted_locations = $currentUser->permitted_locations($business_id);
                 if ($permitted_locations != 'all' && !empty($permitted_locations)) {
@@ -3212,7 +3240,7 @@ class ProjectChecklistController extends Controller
             }
         }
 
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14 && ! $currentUser->can('project_checklist.view_location_project_tasks')) {
             $projectsQuery->whereUserIsAssignedOrObserver((int) auth()->id());
         }
 
@@ -3308,7 +3336,7 @@ class ProjectChecklistController extends Controller
             });
         }
 
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14 && ! $currentUser->can('project_checklist.view_location_project_tasks')) {
             $tickets->whereHas('task.project', function ($q) use ($current_user_id) {
                 $q->whereUserIsAssignedOrObserver($current_user_id);
             });
@@ -3355,7 +3383,7 @@ class ProjectChecklistController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14 && ! $currentUser->can('project_checklist.view_location_project_tasks')) {
             $is_project_creator = (int) ($task->project->created_by ?? 0) === (int) $current_user_id;
             $is_project_lead = (int) ($task->project->project_lead_id ?? 0) === (int) $current_user_id;
             $is_project_assigned = $task->project->users->contains('id', $current_user_id);

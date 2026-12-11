@@ -308,66 +308,6 @@
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-md-12 dashboard-widget" data-widget-key="top_ticket_overview">
-            <div class="dashboard-widget-shell">
-            <button type="button" class="dashboard-widget-close" title="@lang('Close')" data-widget-close="top_ticket_overview">&times;</button>
-            @component('components.widget', ['class' => 'box-primary', 'title' => ($is_admin_ticket_chart_scope ? __('All Tickets Overview') : __('My Tickets Overview'))])
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="dashboard-chart-wrap" style="height: 260px; max-height: 260px;">
-                            <canvas id="myTicketChart" style="height: 260px !important; max-height: 260px !important;"></canvas>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="ticket-overview-list">
-                            <table class="table table-bordered table-striped">
-                                <thead>
-                                    <tr>
-                                        <th>@lang('Ticket')</th>
-                                        <th>@lang('Project')</th>
-                                        <th>@lang('Status')</th>
-                                        <th>@lang('Created by')</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @forelse(($ticket_chart_list ?? collect()) as $ticket_row)
-                                        @php
-                                            $raw_ticket_status = $ticket_row->status ?? 'open';
-                                            $ticket_status = in_array($raw_ticket_status, ['closed', 'in_review'], true) ? $raw_ticket_status : 'open';
-                                            $status_class = $ticket_status === 'closed' ? 'label-ticket-closed' : ($ticket_status === 'in_review' ? 'label-ticket-in-review' : 'label-ticket-open');
-                                            $status_label = $ticket_status === 'closed' ? __('Closed') : ($ticket_status === 'in_review' ? __('In Review') : __('Open'));
-                                            $task_id = optional($ticket_row->task)->id;
-                                            $task_view_url = $task_id ? action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$task_id]).'#ticket' : null;
-                                        @endphp
-                                        <tr class="{{ $task_view_url ? 'clickable-ticket-row' : '' }}" @if($task_view_url) onclick="window.location='{{ $task_view_url }}'" @endif>
-                                            <td>{{ \Illuminate\Support\Str::limit($ticket_row->title ?? '-', 35) }}</td>
-                                            <td>{{ optional(optional($ticket_row->task)->project)->project_name ?? '-' }}</td>
-                                            <td><span class="label {{ $status_class }}">{{ $status_label }}</span></td>
-                                            <td>{{ optional($ticket_row->createdBy)->user_full_name ?? '-' }}</td>
-                                        </tr>
-                                    @empty
-                                        <tr>
-                                            <td colspan="4" class="text-center text-muted">@lang('No tickets found')</td>
-                                        </tr>
-                                    @endforelse
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-                <div class="chart-quick-filters">
-                    <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'ticketsIndex']) }}?status=open">@lang('Open')</a>
-                    <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'ticketsIndex']) }}?status=closed">@lang('Closed')</a>
-                    @if(! $is_admin_ticket_chart_scope)
-                        <span class="text-muted">| @lang('Scope'): @lang('Created by me / assigned to me')</span>
-                    @endif
-                </div>
-            @endcomponent
-            </div>
-        </div>
-    </div>
-
     <div class="project-kpi-grid">
         <div>
             <a class="dashboard-card-link" href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'index']) }}">
@@ -445,6 +385,66 @@
                     <div class="icon"><i class="fa fa-times-circle"></i></div>
                 </div>
             </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12 dashboard-widget" data-widget-key="top_ticket_overview">
+            <div class="dashboard-widget-shell">
+            <button type="button" class="dashboard-widget-close" title="@lang('Close')" data-widget-close="top_ticket_overview">&times;</button>
+            @component('components.widget', ['class' => 'box-primary', 'title' => ($is_admin_ticket_chart_scope ? __('All Tickets Overview') : __('My Tickets Overview'))])
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="dashboard-chart-wrap" style="height: 260px; max-height: 260px;">
+                            <canvas id="myTicketChart" style="height: 260px !important; max-height: 260px !important;"></canvas>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="ticket-overview-list">
+                            <table class="table table-bordered table-striped">
+                                <thead>
+                                    <tr>
+                                        <th>@lang('Ticket')</th>
+                                        <th>@lang('Project')</th>
+                                        <th>@lang('Status')</th>
+                                        <th>@lang('Created by')</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse(($ticket_chart_list ?? collect()) as $ticket_row)
+                                        @php
+                                            $raw_ticket_status = $ticket_row->status ?? 'open';
+                                            $ticket_status = in_array($raw_ticket_status, ['closed', 'in_review'], true) ? $raw_ticket_status : 'open';
+                                            $status_class = $ticket_status === 'closed' ? 'label-ticket-closed' : ($ticket_status === 'in_review' ? 'label-ticket-in-review' : 'label-ticket-open');
+                                            $status_label = $ticket_status === 'closed' ? __('Closed') : ($ticket_status === 'in_review' ? __('In Review') : __('Open'));
+                                            $task_id = optional($ticket_row->task)->id;
+                                            $task_view_url = $task_id ? action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$task_id]).'#ticket' : null;
+                                        @endphp
+                                        <tr class="{{ $task_view_url ? 'clickable-ticket-row' : '' }}" @if($task_view_url) onclick="window.location='{{ $task_view_url }}'" @endif>
+                                            <td>{{ \Illuminate\Support\Str::limit($ticket_row->title ?? '-', 35) }}</td>
+                                            <td>{{ optional(optional($ticket_row->task)->project)->project_name ?? '-' }}</td>
+                                            <td><span class="label {{ $status_class }}">{{ $status_label }}</span></td>
+                                            <td>{{ optional($ticket_row->createdBy)->user_full_name ?? '-' }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted">@lang('No tickets found')</td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-quick-filters">
+                    <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'ticketsIndex']) }}?status=open">@lang('Open')</a>
+                    <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'ticketsIndex']) }}?status=closed">@lang('Closed')</a>
+                    @if(! $is_admin_ticket_chart_scope)
+                        <span class="text-muted">| @lang('Scope'): @lang('Created by me / assigned to me')</span>
+                    @endif
+                </div>
+            @endcomponent
+            </div>
         </div>
     </div>
 

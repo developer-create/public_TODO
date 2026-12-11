@@ -8,7 +8,7 @@
     <div class="md-top">
         <div><h1>Edit {{ $discussion->ref_no }}</h1></div>
     </div>
-    {!! Form::open(['route' => ['management_discussion.discussions.update', $discussion->id], 'method' => 'put']) !!}
+    {!! Form::open(['route' => ['management_discussion.discussions.update', $discussion->id], 'method' => 'put', 'files' => true]) !!}
         @include('management_discussion::discussions.partials.form', ['discussion' => $discussion, 'tasks' => $tasks])
         <div style="margin-top:12px;">
             <button class="md-btn primary" type="submit"><i class="fa fa-save"></i> Update</button>

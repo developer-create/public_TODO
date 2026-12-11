@@ -345,12 +345,12 @@
             parentContainer.css('display', 'block');
             designation_dropdown.css('display', 'block');
             
+            parentContainer.css('position', 'relative');
             designation_dropdown.select2({
               width: '100%',
               placeholder: 'Please Select',
-              dropdownParent: $('body'), // Attach dropdown to body to avoid visibility issues
-              dropdownPosition: 'below',
-              dropdownAutoWidth: true,
+              dropdownParent: parentContainer,
+              dropdownAutoWidth: false,
               allowClear: true
             });
 
