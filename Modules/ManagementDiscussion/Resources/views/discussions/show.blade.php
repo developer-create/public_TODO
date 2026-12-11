@@ -21,6 +21,14 @@
         <p><strong>Participants:</strong> {{ $discussion->participants->pluck('first_name')->filter()->implode(', ') ?: '—' }}</p>
         <p style="margin-top:10px;"><strong>Description:</strong></p>
         <div class="md-pre">{{ $discussion->minutes ?: '—' }}</div>
+        @if(!empty($discussion->document_path))
+            <p style="margin-top:10px;">
+                <strong>Document:</strong>
+                <a href="{{ route('management_discussion.discussions.download_document', $discussion->id) }}" target="_blank" class="btn btn-xs btn-info" style="color: #ffffff !important;">
+                    <i class="fa fa-download"></i> {{ $discussion->document_name ?: basename($discussion->document_path) }}
+                </a>
+            </p>
+        @endif
     </div>
     <div class="md-card" style="margin-bottom:12px;">
         <h3>Follow-up notes (what else was discussed)</h3>
@@ -28,13 +36,23 @@
             <div class="md-note-item">
                 <div class="md-note-meta">{{ optional($note->user)->first_name }} · {{ $note->created_at }}</div>
                 <div>{{ $note->note }}</div>
+                @if(!empty($note->document_path))
+                    <div style="margin-top:6px;">
+                        <a href="{{ route('management_discussion.notes.download_document', $note->id) }}" target="_blank" class="btn btn-xs btn-default">
+                            <i class="fa fa-paperclip"></i> {{ $note->document_name ?: basename($note->document_path) }}
+                        </a>
+                    </div>
+                @endif
             </div>
         @empty
             <div class="md-empty">No extra notes.</div>
         @endforelse
         @if($discussion->participants->contains('id', auth()->id()))
-            {!! Form::open(['route' => ['management_discussion.discussions.notes', $discussion->id], 'method' => 'post', 'style' => 'margin-top:12px']) !!}
+            {!! Form::open(['route' => ['management_discussion.discussions.notes', $discussion->id], 'method' => 'post', 'files' => true, 'style' => 'margin-top:12px']) !!}
                 {!! Form::textarea('note', null, ['class' => 'form-control', 'rows' => 3, 'placeholder' => 'Add discussion note', 'required' => true]) !!}
+                <div class="form-group" style="margin-top:8px; margin-bottom:0;">
+                    <input type="file" name="document" class="form-control">
+                </div>
                 <button class="md-btn primary" type="submit" style="margin-top:8px;">Add note</button>
             {!! Form::close() !!}
         @else

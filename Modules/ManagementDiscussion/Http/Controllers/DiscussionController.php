@@ -55,10 +55,16 @@ class DiscussionController extends BaseController
         $this->authorizeCreate();
         MdDiscussion::ensureInputColumns();
         $data = $this->validated($request);
+        $request->validate(['document' => 'nullable|file|max:20480']);
         $data['business_id'] = $this->businessId();
         $data['created_by'] = auth()->id();
         $data['ref_no'] = MdDiscussion::nextRef($this->businessId());
         $data['discussion_date'] = $this->parseDate($data['discussion_date'] ?? now()->toDateString());
+        if ($request->hasFile('document')) {
+            $doc = $this->storeDiscussionDocument($request->file('document'), $this->businessId());
+            $data['document_path'] = $doc['document_path'];
+            $data['document_name'] = $doc['document_name'];
+        }
 
         $discussion = MdDiscussion::create($data);
         $discussion->participants()->sync($request->input('participants', []));
@@ -106,7 +112,16 @@ class DiscussionController extends BaseController
         MdDiscussion::ensureInputColumns();
         $discussion = $this->find($id);
         $data = $this->validated($request);
+        $request->validate(['document' => 'nullable|file|max:20480']);
         $data['discussion_date'] = $this->parseDate($data['discussion_date'] ?? $discussion->discussion_date);
+        if ($request->hasFile('document')) {
+            if (! empty($discussion->document_path) && file_exists(public_path($discussion->document_path))) {
+                @unlink(public_path($discussion->document_path));
+            }
+            $doc = $this->storeDiscussionDocument($request->file('document'), $this->businessId());
+            $data['document_path'] = $doc['document_path'];
+            $data['document_name'] = $doc['document_name'];
+        }
         $discussion->update($data);
         $discussion->participants()->sync($request->input('participants', []));
 
@@ -132,12 +147,21 @@ class DiscussionController extends BaseController
         if (! $isParticipant) {
             abort(403, 'Only participants of this discussion can add comments.');
         }
-        $request->validate(['note' => 'required|string']);
-        MdDiscussionNote::create([
+        $request->validate([
+            'note' => 'required|string',
+            'document' => 'nullable|file|max:20480',
+        ]);
+        $noteData = [
             'md_discussion_id' => $discussion->id,
             'user_id' => auth()->id(),
             'note' => $request->input('note'),
-        ]);
+        ];
+        if ($request->hasFile('document')) {
+            $doc = $this->storeDiscussionDocument($request->file('document'), $this->businessId());
+            $noteData['document_path'] = $doc['document_path'];
+            $noteData['document_name'] = $doc['document_name'];
+        }
+        MdDiscussionNote::create($noteData);
 
         if ($request->ajax()) {
             return response()->json(['success' => true, 'msg' => __('management_discussion::lang.note_saved')]);
@@ -145,6 +169,53 @@ class DiscussionController extends BaseController
 
         return redirect()->back()
             ->with('status', ['success' => 1, 'msg' => __('management_discussion::lang.note_saved')]);
+    }
+
+    private function storeDiscussionDocument($file, int $businessId): array
+    {
+        $dir = public_path('uploads/management_discussion/' . $businessId);
+        if (! file_exists($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $originalName = $file->getClientOriginalName();
+        $safeName = time() . '_' . preg_replace('/[^A-Za-z0-9_\.-]/', '_', $originalName);
+        $file->move($dir, $safeName);
+
+        return [
+            'document_path' => 'uploads/management_discussion/' . $businessId . '/' . $safeName,
+            'document_name' => $originalName,
+        ];
+    }
+
+    public function downloadDiscussionDocument($id)
+    {
+        $this->authorizeView();
+        $discussion = $this->find($id);
+        if (empty($discussion->document_path)) {
+            abort(404, 'Document not found.');
+        }
+        $fullPath = public_path($discussion->document_path);
+        if (! file_exists($fullPath)) {
+            abort(404, 'Document file not found.');
+        }
+
+        return response()->download($fullPath, $discussion->document_name ?: basename($fullPath));
+    }
+
+    public function downloadNoteDocument($noteId)
+    {
+        $this->authorizeView();
+        $note = MdDiscussionNote::findOrFail($noteId);
+        $this->find($note->md_discussion_id);
+        if (empty($note->document_path)) {
+            abort(404, 'Document not found.');
+        }
+        $fullPath = public_path($note->document_path);
+        if (! file_exists($fullPath)) {
+            abort(404, 'Document file not found.');
+        }
+
+        return response()->download($fullPath, $note->document_name ?: basename($fullPath));
     }
 
     public function tasksByProject(Request $request)

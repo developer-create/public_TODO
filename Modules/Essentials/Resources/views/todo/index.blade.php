@@ -438,6 +438,13 @@
 				@endcan
 			</div>
 		@endslot
+		<style>
+			#task_table tbody tr:nth-last-child(-n+2) .btn-group .dropdown-menu {
+				top: auto !important;
+				bottom: 100% !important;
+				margin-bottom: 4px;
+			}
+		</style>
 		<div class="table-responsive">
 			<table class="table table-bordered table-striped " id="task_table">
 				<thead>
@@ -557,11 +564,24 @@
                     }
                     return data;
                 } },
-                { data: 'assigned_by'},
-                { data: 'users'},
-                { data: 'action', name: 'action' },
+                { data: 'assigned_by', orderable: false, searchable: false },
+                { data: 'users', orderable: false, searchable: false },
+                { data: 'action', name: 'action', orderable: false, searchable: false },
             ],
 	    });
+
+        // Open Actions dropdown upwards on the bottom 2 rows so .table-responsive doesn't clip it
+        $(document).on('show.bs.dropdown', '#to_do_table .btn-group', function() {
+            var $tr = $(this).closest('tr');
+            if ($tr.is(':nth-last-child(-n+2)')) {
+                $(this).addClass('dropup');
+            } else {
+                $(this).removeClass('dropup');
+            }
+        });
+        $(document).on('hidden.bs.dropdown', '#to_do_table .btn-group', function() {
+            $(this).removeClass('dropup');
+        });
 
 	    $('#date_range_filter').daterangepicker(
             {
