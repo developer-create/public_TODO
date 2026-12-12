@@ -278,7 +278,7 @@
 
 <section class="content">
     @if(session('status'))
-        <div class="alert alert-success alert-dismissible">
+        <div class="alert alert-{{ session('status_type') === 'error' ? 'danger' : 'success' }} alert-dismissible">
             <button type="button" class="close" data-dismiss="alert">&times;</button>
             {{ session('status') }}
         </div>
@@ -518,8 +518,8 @@
         <ul class="nav nav-tabs" id="task_view_tabs">
             <li class="active"><a href="#tab_timeline" data-toggle="tab">@lang('Comments') <span class="badge bg-blue">{{ $task->comments->count() }}</span></a></li>
             <li><a href="#tab_documents" data-toggle="tab">@lang('Documents & files') <span class="badge bg-blue">{{ $documentComments->count() }}</span></a></li>
-            <li><a href="#tab_ticket" data-toggle="tab">@lang('Ticket')</a></li>
-            <li><a href="#tab_checklist" data-toggle="tab">@lang('Checklist')</a></li>
+            <li><a href="#tab_ticket" data-toggle="tab">@lang('Ticket') <span class="badge bg-blue">{{ $taskTickets->count() }}</span></a></li>
+            <li><a href="#tab_checklist" data-toggle="tab">@lang('Checklist') <span class="badge bg-blue">{{ $taskChecklistItems->count() }}</span></a></li>
             <li><a href="#tab_task_timeline" data-toggle="tab">@lang('Timeline')</a></li>
         </ul>
         <div class="tab-content" style="padding-top: 15px;">
@@ -735,6 +735,11 @@
                     <a href="{{ route('project-tasks.checklist.export-excel', ['task_id' => $task->id]) }}" class="btn btn-success" id="btn_export_checklist_excel" title="@lang('Download Checklist in Excel')">
                         <i class="fa fa-file-excel-o"></i> Download Excel
                     </a>
+                    @can('project_checklist.update')
+                        <button type="button" class="btn btn-info" id="btn_import_checklist_excel" data-toggle="modal" data-target="#import_task_checklist_modal" title="@lang('Upload checklist items from Excel')">
+                            <i class="fa fa-upload"></i> Bulk Upload Excel
+                        </button>
+                    @endcan
                 </div>
                 <div id="task_checklist_list_wrap">
                     @if($taskChecklistItems->isEmpty())
@@ -833,6 +838,31 @@
                     <div class="modal-footer">
                         <button type="button" class="btn btn-default" data-dismiss="modal">@lang('messages.cancel')</button>
                         <button type="submit" class="btn btn-primary" id="task_checklist_submit">@lang('messages.save')</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="import_task_checklist_modal" tabindex="-1" role="dialog" aria-labelledby="import_task_checklist_modal_label">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <form method="post" action="{{ route('project-tasks.checklist.import-excel', ['task_id' => $task->id]) }}" enctype="multipart/form-data">
+                    @csrf
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                        <h4 class="modal-title" id="import_task_checklist_modal_label">@lang('Bulk upload checklist items')</h4>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-muted">Upload the Excel file downloaded from this checklist. Add item names under the <strong>Check List Task Name</strong> column; blank rows are ignored. New items will be added to the existing checklist.</p>
+                        <div class="form-group">
+                            <label for="checklist_file">@lang('Excel file')</label>
+                            <input type="file" name="checklist_file" id="checklist_file" class="form-control" accept=".xlsx,.xls,.csv" required>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-default" data-dismiss="modal">@lang('messages.cancel')</button>
+                        <button type="submit" class="btn btn-info"><i class="fa fa-upload"></i> @lang('Upload and import')</button>
                     </div>
                 </form>
             </div>

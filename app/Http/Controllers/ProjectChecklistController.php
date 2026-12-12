@@ -3766,11 +3766,23 @@ class ProjectChecklistController extends Controller
             }
         }
 
+        // Keep the page's Download Project Checklist export personal to the
+        // logged-in user, without changing the task table or other exports.
+        $assignedTasks = $project->tasks->filter(function ($task) use ($user_id) {
+            return (int) ($task->user_id ?? 0) === $user_id
+                || $task->users->contains('id', $user_id);
+        })->values();
+        $exportProjects = collect();
+        if ($assignedTasks->isNotEmpty()) {
+            $project->setRelation('tasks', $assignedTasks);
+            $exportProjects->push($project);
+        }
+
         $cleanName = \Illuminate\Support\Str::slug($project->project_name ?? 'Project');
         $filename = 'Project_Checklist_' . ($cleanName ?: 'Project') . '_' . date('Ymd') . '.xlsx';
 
         return Excel::download(
-            new ProjectChecklistExport(collect([$project]), $project->project_name ?: 'Project Checklist', true),
+            new ProjectChecklistExport($exportProjects, $project->project_name ?: 'Project Checklist', true),
             $filename
         );
     }
@@ -3795,6 +3807,88 @@ class ProjectChecklistController extends Controller
             new ProjectTaskChecklistExport($task),
             $filename
         );
+    }
+
+    /** Import checklist items from an Excel or CSV file. */
+    public function importTaskChecklistExcel(Request $request, $task_id)
+    {
+        if (! auth()->user()->can('project_checklist.update')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        if (! $this->projectTaskChecklistTableReady()) {
+            return redirect()->back()
+                ->with('status', __('Checklist table is not available. Run migrations.'))
+                ->with('status_type', 'error');
+        }
+
+        $request->validate([
+            'checklist_file' => 'required|file|mimes:xlsx,xls,csv,txt|max:10240',
+        ]);
+
+        $task = $this->resolveProjectTaskForMutation($task_id);
+
+        try {
+            $sheets = Excel::toArray([], $request->file('checklist_file'));
+            $rows = $sheets[0] ?? [];
+            if (empty($rows)) {
+                throw new \RuntimeException(__('The uploaded file is empty.'));
+            }
+
+            $normalizeHeader = function ($value) {
+                return preg_replace('/[^a-z0-9]/', '', strtolower(trim((string) $value)));
+            };
+            $header = array_map($normalizeHeader, $rows[0]);
+            $titleColumn = false;
+            foreach (['checklisttaskname', 'checklistitem', 'taskname', 'title', 'item'] as $acceptedHeader) {
+                $titleColumn = array_search($acceptedHeader, $header, true);
+                if ($titleColumn !== false) {
+                    break;
+                }
+            }
+            // If there is no recognized heading, accept a simple one-column file
+            // where every non-empty row is a checklist item.
+            $hasHeader = $titleColumn !== false;
+            if (! $hasHeader) {
+                $titleColumn = 0;
+            }
+            $titles = [];
+            foreach (array_slice($rows, $hasHeader ? 1 : 0) as $index => $row) {
+                $title = trim((string) ($row[$titleColumn] ?? ''));
+                if ($title === '') {
+                    continue;
+                }
+                if (mb_strlen($title) > 2000) {
+                    throw new \RuntimeException(__('Checklist item on spreadsheet row :row exceeds 2000 characters.', ['row' => $index + 2]));
+                }
+                $titles[] = $title;
+            }
+
+            if (empty($titles)) {
+                throw new \RuntimeException(__('No checklist item names were found in the uploaded file.'));
+            }
+
+            $businessId = (int) request()->session()->get('user.business_id');
+            $maxSort = (int) \App\ProjectTaskChecklistItem::where('project_task_id', $task->id)->max('sort_order');
+            foreach ($titles as $title) {
+                \App\ProjectTaskChecklistItem::create([
+                    'project_task_id' => $task->id,
+                    'business_id' => $businessId,
+                    'title' => $title,
+                    'is_completed' => false,
+                    'sort_order' => ++$maxSort,
+                    'created_by' => auth()->id(),
+                ]);
+            }
+
+            return redirect()->back()
+                ->with('status', __(':count checklist items imported successfully.', ['count' => count($titles)]))
+                ->with('status_type', 'success');
+        } catch (\Throwable $e) {
+            return redirect()->back()
+                ->with('status', $e instanceof \RuntimeException ? $e->getMessage() : __('Unable to read the uploaded file. Please use the downloaded checklist template.'))
+                ->with('status_type', 'error');
+        }
     }
 
     /**
@@ -5310,3 +5404,4 @@ class ProjectChecklistController extends Controller
         }
     }
 }
+

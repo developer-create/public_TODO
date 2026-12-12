@@ -106,10 +106,14 @@
               @php
                  $profile_photo = auth()->user()->media;
               @endphp
-              @if(!empty($profile_photo))
-                  <img src="{{ asset( 'public/uploads/media/' . $profile_photo->file_name ) }}" class="user-image" alt="User Image">
-             
-              @endif
+              @php
+                  $profile_photo_path = !empty($profile_photo) ? public_path('uploads/media/' . basename($profile_photo->file_name)) : null;
+                  $profile_photo_is_usable = !empty($profile_photo)
+                      && isFileImage($profile_photo->file_name)
+                      && $profile_photo_path
+                      && file_exists($profile_photo_path);
+              @endphp
+              <img src="{{ $profile_photo_is_usable ? $profile_photo->display_url : asset('public/img/default.png') }}" class="user-image" alt="User Image">
               <!-- hidden-xs hides the username on small devices so only the image appears. -->
               <span>{{ Auth::User()->first_name }} {{ Auth::User()->last_name }}</span>
             </a>

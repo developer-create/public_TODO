@@ -534,6 +534,7 @@ Route::post('/reports/stock-report-product-pdf', [ReportController::class, 'getS
     Route::patch('project-tasks/{task_id}/checklist-items/{item_id}', [ProjectChecklistController::class, 'updateTaskChecklistItem'])->name('project-tasks.checklist.update');
     Route::delete('project-tasks/{task_id}/checklist-items/{item_id}', [ProjectChecklistController::class, 'destroyTaskChecklistItem'])->name('project-tasks.checklist.destroy');
     Route::get('project-tasks/{task_id}/checklist-export-excel', [ProjectChecklistController::class, 'exportTaskChecklistExcel'])->name('project-tasks.checklist.export-excel');
+    Route::post('project-tasks/{task_id}/checklist-import-excel', [ProjectChecklistController::class, 'importTaskChecklistExcel'])->name('project-tasks.checklist.import-excel');
     Route::post('project-checklists/{project_id}/update-assigned-users', [ProjectChecklistController::class, 'updateAssignedUsers'])->name('project-checklists.update-assigned-users');
     Route::post('project-checklists/{project_id}/view-dashboard/widgets', [ProjectChecklistController::class, 'saveProjectViewDashboardWidgets'])->name('project-checklists.view-dashboard.widgets');
 
