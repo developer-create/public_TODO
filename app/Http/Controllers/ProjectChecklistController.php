@@ -1270,7 +1270,7 @@ class ProjectChecklistController extends Controller
             $current_user_id = (int) auth()->id();
             $current_user = auth()->user();
             $user_role_id = $current_user->roleId ?? 0;
-            $is_admin = $current_user->hasRole('Admin#'.$business_id);
+            $is_admin = $current_user->hasRole('Admin#'.$business_id) || $current_user->can('superadmin') || (int) $user_role_id === 14;
             $is_project_lead = $project->project_lead_id == $current_user_id;
             $is_project_observer = $project->isObserver($current_user_id);
             $can_manage_status = $is_admin || $is_project_lead || $is_project_observer;
@@ -2774,7 +2774,7 @@ class ProjectChecklistController extends Controller
             }
             
             // Check if user is admin or project lead or observer
-            $is_admin = auth()->user()->hasRole('Admin#'.$business_id);
+            $is_admin = auth()->user()->hasRole('Admin#'.$business_id) || auth()->user()->can('superadmin') || (int) (auth()->user()->roleId ?? 0) === 14;
             $is_project_lead = $project && $project->project_lead_id == $current_user_id;
             $is_observer = $project && $project->observers()->where('users.id', $current_user_id)->exists();
             $can_manage_task = $is_admin || $is_project_lead || $is_observer;
@@ -2957,13 +2957,27 @@ class ProjectChecklistController extends Controller
                 $this->syncProjectStatusFromTasks($project);
             }
 
+            $respStatusText = $has_task_status_text_column
+                ? ($task->task_status_text ?: ((int) $task->status === 1 ? 'complete' : (($task->review_status ?? '') ?: 'incomplete')))
+                : ((int) $task->status === 1 ? 'complete' : (($task->review_status ?? '') ?: 'incomplete'));
+            $respStatusMap = [
+                'complete' => ['text' => 'Complete', 'bg' => '#28a745'],
+                'in_review' => ['text' => 'In Review', 'bg' => '#f39c12'],
+                'inprogress' => ['text' => 'Inprogress', 'bg' => '#00a65a'],
+                'correction_needed' => ['text' => 'Correction Needed', 'bg' => '#dd4b39'],
+                'to_be_tested' => ['text' => 'To Be tested', 'bg' => '#605ca8'],
+                'cancelled' => ['text' => 'Canclled', 'bg' => '#777'],
+                'incomplete' => ['text' => 'Incomplete', 'bg' => '#dc3545'],
+            ];
+            $respMeta = $respStatusMap[$respStatusText] ?? $respStatusMap['incomplete'];
+
             $output = ['success' => true,
                 'msg' => __('Task updated successfully'),
                 'task_status' => $task->status,
                 'task_review_status' => $task->review_status,
-                'task_status_text' => ($has_task_status_text_column ? ($task->task_status_text ?: ((int) $task->status === 1 ? 'complete' : (($task->review_status ?? '') === 'in_review' ? 'in_review' : 'incomplete')) ) : ((int) $task->status === 1 ? 'complete' : (($task->review_status ?? '') === 'in_review' ? 'in_review' : 'incomplete'))),
-                'task_update_text' => ((int) $task->status === 1 ? 'Complete' : (($task->review_status ?? '') === 'in_review' ? 'In Review' : 'Incomplete')),
-                'task_update_bg' => ((int) $task->status === 1 ? '#28a745' : (($task->review_status ?? '') === 'in_review' ? '#f39c12' : '#dc3545')),
+                'task_status_text' => $respStatusText,
+                'task_update_text' => $respMeta['text'],
+                'task_update_bg' => $respMeta['bg'],
                 // Keep user on project show page after task update
                 'redirect' => action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$task->project_checklist_id]),
             ];
@@ -3680,7 +3694,7 @@ class ProjectChecklistController extends Controller
         $current_user = auth()->user();
         $user_id = (int) $current_user->id;
 
-        $relations = ['projectLead', 'createdBy', 'tasks.assignedUser'];
+        $relations = ['projectLead', 'createdBy', 'tasks.assignedUser', 'tasks.users'];
         if ($this->projectTaskChecklistTableReady()) {
             $relations[] = 'tasks.checklistItems';
         }
@@ -3713,7 +3727,7 @@ class ProjectChecklistController extends Controller
         $projects = $query->get();
         $filename = 'Project_Checklists_' . date('Ymd_His') . '.xlsx';
 
-        return Excel::download(new ProjectChecklistExport($projects, 'Project Checklists'), $filename);
+        return Excel::download(new ProjectChecklistExport($projects, 'Project Checklists', true), $filename);
     }
 
     /**
@@ -3756,7 +3770,7 @@ class ProjectChecklistController extends Controller
         $filename = 'Project_Checklist_' . ($cleanName ?: 'Project') . '_' . date('Ymd') . '.xlsx';
 
         return Excel::download(
-            new ProjectChecklistExport(collect([$project]), $project->project_name ?: 'Project Checklist'),
+            new ProjectChecklistExport(collect([$project]), $project->project_name ?: 'Project Checklist', true),
             $filename
         );
     }

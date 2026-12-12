@@ -142,6 +142,8 @@ class ToDo extends Model
             $projectTaskStatus = 1;
         } elseif ($this->status === 'In review') {
             $reviewStatus = 'in_review';
+        } elseif ($this->status === 'In progress') {
+            $reviewStatus = 'inprogress';
         }
 
         // Get first assigned user if available
@@ -165,7 +167,11 @@ class ToDo extends Model
 
         $has_task_status_text_column = \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'task_status_text');
         if ($has_task_status_text_column) {
-            $projectTaskData['task_status_text'] = $this->status === 'Completed' ? 'complete' : ($this->status === 'In review' ? 'in_review' : 'incomplete');
+            $projectTaskData['task_status_text'] = $this->status === 'Completed'
+                ? 'complete'
+                : ($this->status === 'In review'
+                    ? 'in_review'
+                    : ($this->status === 'In progress' ? 'inprogress' : 'incomplete'));
         }
         $has_due_date_column = \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'due_date');
         $todoDueDate = ! empty($this->due_date) ? date('Y-m-d', strtotime($this->due_date)) : null;

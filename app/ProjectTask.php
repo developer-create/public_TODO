@@ -205,6 +205,8 @@ class ProjectTask extends Model
             $todoStatus = 'Completed';
         } elseif ($this->review_status === 'in_review') {
             $todoStatus = 'In review';
+        } elseif ($this->review_status === 'inprogress' || ($this->task_status_text ?? '') === 'inprogress') {
+            $todoStatus = 'In progress';
         } else {
             $todoStatus = 'Incomplete';
         }
