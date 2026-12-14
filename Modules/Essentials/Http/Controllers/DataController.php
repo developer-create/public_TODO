@@ -483,11 +483,11 @@ class DataController extends Controller
 
             if (request()->has('joining_date')) {
                 $joining_date = request()->input('joining_date');
-                $user->joining_date = ! empty($joining_date) ? $this->essentialsUtil->uf_date($joining_date) : null;
+                $user->joining_date = ! empty($joining_date) ? app(ModuleUtil::class)->uf_date($joining_date) : null;
             }
             if (request()->has('leaving_date')) {
                 $leaving_date = request()->input('leaving_date');
-                $user->leaving_date = ! empty($leaving_date) ? $this->essentialsUtil->uf_date($leaving_date) : null;
+                $user->leaving_date = ! empty($leaving_date) ? app(ModuleUtil::class)->uf_date($leaving_date) : null;
             }
             foreach (['esic', 'pf', 'insurance', 'loan', 'other'] as $component_key) {
                 $type_input = request()->input('essentials_'.$component_key.'_type');

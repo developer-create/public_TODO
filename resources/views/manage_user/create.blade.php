@@ -226,6 +226,13 @@
 <script type="text/javascript">
   __page_leave_confirmation('#user_add_form');
   $(document).ready(function(){
+    $('#hrm_joining_date, #hrm_leaving_date').datepicker({
+      format: datepicker_date_format,
+      autoclose: true,
+      todayHighlight: true,
+      clearBtn: true
+    });
+
     $('#is_enable_service_staff_pin').on('ifChecked', function(event){
       $('div.service_staff_pin_div').removeClass('hide');
     });
@@ -347,9 +354,7 @@
             designation_dropdown.select2({
               width: '100%',
               placeholder: 'Please Select',
-              dropdownParent: $('body'), // Attach dropdown to body to avoid visibility issues
-              dropdownPosition: 'below',
-              dropdownAutoWidth: true,
+              dropdownParent: parentContainer,
               allowClear: true
             });
             
@@ -504,9 +509,7 @@
               width: '100%',
               placeholder: 'Please Select',
               allowClear: true,
-              dropdownParent: $('body'), // Attach dropdown to body to avoid visibility issues
-              dropdownPosition: 'below',
-              dropdownAutoWidth: true
+              dropdownParent: parentContainer
             });
             
             // Force select2 to recalculate its position

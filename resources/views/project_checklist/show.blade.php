@@ -15,6 +15,69 @@
         opacity: 0.92;
         color: #fff !important;
     }
+    .add-task-action-btn {
+        position: relative;
+        overflow: hidden;
+        padding: 10px 20px;
+        border: 0;
+        border-radius: 8px;
+        background: linear-gradient(120deg, #009b55, #00c978, #009b55);
+        background-size: 200% 100%;
+        box-shadow: 0 3px 9px rgba(0, 140, 75, 0.3), 0 0 0 0 rgba(0, 201, 120, 0.34);
+        color: #fff !important;
+        font-size: 16px;
+        font-weight: 700;
+        animation: add-task-shimmer 4s ease-in-out infinite, add-task-glow 2.8s ease-out infinite;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+    .add-task-action-btn::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -70%;
+        width: 42%;
+        height: 200%;
+        background: rgba(255, 255, 255, 0.22);
+        transform: rotate(22deg);
+        transition: left 0.45s ease;
+        pointer-events: none;
+    }
+    .add-task-action-btn:hover::before {
+        left: 135%;
+    }
+    .add-task-action-btn .fa-plus {
+        animation: add-task-plus-pulse 1.8s ease-in-out infinite;
+    }
+    .add-task-action-btn:hover,
+    .add-task-action-btn:focus {
+        transform: translateY(-2px) scale(1.025);
+        background-position: 100% 0;
+        box-shadow: 0 7px 16px rgba(0, 140, 75, 0.4);
+        filter: brightness(1.04);
+        color: #fff !important;
+    }
+    .add-task-action-btn:active {
+        transform: translateY(0) scale(0.98);
+    }
+    @keyframes add-task-shimmer {
+        0%, 70%, 100% { background-position: 0 0; }
+        35% { background-position: 100% 0; }
+    }
+    @keyframes add-task-glow {
+        0%, 100% { box-shadow: 0 3px 9px rgba(0, 140, 75, 0.3), 0 0 0 0 rgba(0, 201, 120, 0.28); }
+        55% { box-shadow: 0 3px 9px rgba(0, 140, 75, 0.3), 0 0 0 7px rgba(0, 201, 120, 0); }
+    }
+    @keyframes add-task-plus-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.18); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .add-task-action-btn,
+        .add-task-action-btn .fa-plus {
+            animation: none;
+            transition: none;
+        }
+    }
     .dashboard-widget-close {
         position: absolute;
         top: 6px;
@@ -303,8 +366,8 @@
     <div class="row">
         <div class="col-md-12">
             <ul class="nav nav-tabs" id="project_view_detail_tabs" style="margin-bottom: 15px;">
-                <li class="active"><a href="#tab_project_dashboard" data-toggle="tab"><i class="fa fa-dashboard"></i> @lang('Dashboard')</a></li>
-                <li><a href="#tab_project_tasks" data-toggle="tab"><i class="fa fa-tasks"></i> @lang('Tasks')</a></li>
+                <li><a href="#tab_project_dashboard" data-toggle="tab"><i class="fa fa-dashboard"></i> @lang('Dashboard')</a></li>
+                <li class="active"><a href="#tab_project_tasks" data-toggle="tab"><i class="fa fa-tasks"></i> @lang('Tasks')</a></li>
                 <li><a href="#tab_project_attachments" data-toggle="tab"><i class="fa fa-paperclip"></i> @lang('Attachments')</a></li>
                 <li><a href="#tab_project_tickets_list" data-toggle="tab"><i class="fa fa-ticket"></i> @lang('Tickets')</a></li>
                 <li><a href="#tab_project_assign_users" data-toggle="tab"><i class="fa fa-users"></i> @lang('Assign users')</a></li>
@@ -588,8 +651,8 @@
 
     <div class="row">
         <div class="col-md-12">
-            <div class="tab-content">
-                <div class="tab-pane" id="tab_project_tasks">
+            <div class="tab-content" id="project_view_detail_tab_content">
+                <div class="tab-pane active" id="tab_project_tasks">
 
     <div class="row">
         <div class="col-md-12">
@@ -598,7 +661,7 @@
                     <a href="{{ route('project-checklists.single-export-excel', $project->id) }}" class="btn btn-success btn-sm" style="margin-right: 6px;">
                         <i class="fa fa-download"></i> @lang('Download Project Checklist')
                     </a>
-                    <button type="button" class="btn btn-primary btn-sm" data-toggle="modal" data-target="#addTaskModal">
+                    <button type="button" class="btn add-task-action-btn" data-toggle="modal" data-target="#addTaskModal">
                         <i class="fa fa-plus"></i> @lang('Add Task')
                     </button>
                 @endslot
@@ -684,7 +747,7 @@
         </div>
     </div>
                 </div>
-                <div class="tab-pane active" id="tab_project_dashboard">
+                <div class="tab-pane" id="tab_project_dashboard">
                     <div class="row" style="margin-bottom: 10px;">
                         <div class="col-md-12 text-right">
                             <button type="button" class="btn widget-launch-btn" data-toggle="modal" data-target="#widget_shortcut_modal">
@@ -2079,6 +2142,10 @@
     }
 
     $(document).ready(function() {
+        // Keep Project Information below the project tabs so it appears under
+        // the task table while remaining available on the other project tabs.
+        $('#project_info_section').insertAfter('#project_view_detail_tab_content');
+
         populateReferenceLinksWrap($('#template_graphics_reference_links_wrap'), 'template_graphics_reference_links[]', ['']);
         populateReferenceLinksWrap($('#template_content_reference_links_wrap'), 'template_content_reference_links[]', ['']);
         populateReferenceLinksWrap($('#edit_template_graphics_reference_links_wrap'), '', ['']);
@@ -2468,11 +2535,11 @@
         $('#tag_filter').on('change', function() {
             window.project_tasks_table.draw();
         });
+
         // User filter
         $('#task_user_filter').on('change', function() {
             window.project_tasks_table.draw();
         });
-
         // Sync the custom dropdown with DataTable's length menu
         window.project_tasks_table.on('length.dt', function(e, settings, len) {
             $('#entries_per_page').val(len);

@@ -214,6 +214,11 @@ class AdminSidebarMenu
                             __('Project Dashboard'),
                             ['icon' => 'fa fas fa-chart-pie', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == 'dashboard']
                         );
+                        $sub->url(
+                            action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
+                            __('Project Checklist'),
+                            ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == null]
+                        );
                         /*
                         $sub->url(
                             action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
