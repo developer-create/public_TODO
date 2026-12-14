@@ -38,12 +38,17 @@
                             $b_full_name = $birthday_user->user_full_name ?: '-';
                             $b_dept_name = optional($birthday_user->department)->name;
                             $b_initials = strtoupper(substr(trim($birthday_user->first_name ?: $b_full_name), 0, 1) . substr(trim($birthday_user->last_name ?: ''), 0, 1));
+                            $b_photo_url = optional($birthday_user->media)->display_url;
                             $is_self = (int) $birthday_user->id === $__auth_id;
                             $already_wished = in_array((int) $birthday_user->id, $__wished_ids, true);
                         @endphp
                         <li class="dash-user-item">
                             <div class="dash-user-left">
-                                <span class="dash-user-avatar" style="background: #ffe4e6; color: #be123c;">{{ $b_initials ?: 'B' }}</span>
+                                @if(! empty($b_photo_url))
+                                    <img src="{{ $b_photo_url }}" alt="{{ $b_full_name }}" class="dash-user-avatar" style="object-fit: cover;">
+                                @else
+                                    <span class="dash-user-avatar" style="background: #ffe4e6; color: #be123c;">{{ $b_initials ?: 'B' }}</span>
+                                @endif
                                 <div class="dash-user-info">
                                     <span class="dash-user-name" title="{{ $b_full_name }}">
                                         {{ $b_full_name }}

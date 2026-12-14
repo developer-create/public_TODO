@@ -402,7 +402,7 @@ protected $fillable = [
 
     public function media()
     {
-        return $this->morphOne(\App\Media::class, 'model');
+        return $this->morphOne(\App\Media::class, 'model')->whereNull('model_media_type');
     }
 
     public function allMedia()

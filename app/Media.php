@@ -223,8 +223,12 @@ class Media extends Model
 
                 $model->media()->saveMany($media_obj);
             } else {
-                //delete previous media if exists
-                $model->media()->delete();
+                //delete previous media of the same type if exists
+                if (! is_null($model_media_type)) {
+                    $model->media()->where('model_media_type', $model_media_type)->delete();
+                } else {
+                    $model->media()->whereNull('model_media_type')->delete();
+                }
 
                 $media_obj = new \App\Media([
                     'file_name' => $uploaded_files,

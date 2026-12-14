@@ -122,7 +122,10 @@ class LoginController extends Controller
         }
 
         $geofence = config('constants.office_login_geofence', []);
-        if (! empty($geofence['enabled']) && strcasecmp(trim((string) ($user->employment_type ?? '')), 'Office') === 0) {
+        $isAdmin = $user->hasRole('Admin#' . $user->business_id)
+            || $user->roles()->where('name', 'like', 'Admin#%')->exists()
+            || $user->can('superadmin');
+        if (! $isAdmin && ! empty($geofence['enabled']) && strcasecmp(trim((string) ($user->employment_type ?? '')), 'Office') === 0) {
             $rawLat = $request->input('login_lat');
             $rawLng = $request->input('login_lng');
 
