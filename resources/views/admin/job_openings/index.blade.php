@@ -86,7 +86,11 @@
                                 <span class="label label-warning">{{ $job->status }}</span>
                             @endif
                         </td>
-                        <td>{{ $job->candidates->count() }}</td>
+                        <td>
+                            <a href="{{ route('admin.candidates.index', ['job_opening_id' => $job->id]) }}" title="View candidates for {{ $job->title }}">
+                                {{ $job->candidates->count() }}
+                            </a>
+                        </td>
                         <td>
                             <a href="{{ route('admin.job_openings.edit', $job->id) }}" class="btn btn-xs btn-primary"><i class="fa fa-edit"></i> Edit</a>
                             <form action="{{ route('admin.job_openings.destroy', $job->id) }}" method="POST" style="display:inline;">
