@@ -372,12 +372,63 @@ class KraKpiController extends Controller
         if ($desigName === '' && ! empty($dwr['header']['designation'])) {
             $desigName = (string) $dwr['header']['designation'];
         }
-        $viewName = (stripos($desigName, 'media supervisor') !== false)
-            ? 'essentials::hrm.eod_media_supervisor_report'
-            : 'essentials::hrm.eod_daily_work_report';
+        $employeeName = mb_strtolower(trim(implode(' ', array_filter([
+            $target_user->surname ?? '',
+            $target_user->first_name ?? '',
+            $target_user->last_name ?? '',
+        ]))));
+        $savedEmployeeName = mb_strtolower(trim((string) ($dwr['header']['employee_name'] ?? '')));
+        $normalizeEmployeeKey = static function ($name) {
+            return str_replace([' ', '.', '_', '-'], '', mb_strtolower(trim((string) $name)));
+        };
+        $firstLastName = trim(($target_user->first_name ?? '').' '.($target_user->last_name ?? ''));
+        $nameKeys = array_values(array_unique(array_filter([
+            $normalizeEmployeeKey($employeeName),
+            $normalizeEmployeeKey($savedEmployeeName),
+            $normalizeEmployeeKey($firstLastName),
+            $normalizeEmployeeKey(trim(($target_user->last_name ?? '').' '.($target_user->first_name ?? ''))),
+        ])));
+        $employeeKey = $nameKeys[0] ?? '';
+        $savedEmployeeKey = $nameKeys[1] ?? '';
+
+        // Named Word reports get their own templates. Generic employees keep the existing report flow.
+        $namedReportViews = [
+            'princygupta' => 'essentials::hrm.reports.princy_recruitment',
+            'princy' => 'essentials::hrm.reports.princy_recruitment',
+            'guptaprincy' => 'essentials::hrm.reports.princy_recruitment',
+        ];
+        $viewName = $namedReportViews[$employeeKey] ?? null;
+        if ($viewName === null && $savedEmployeeKey !== '' && isset($namedReportViews[$savedEmployeeKey])) {
+            $viewName = $namedReportViews[$savedEmployeeKey];
+        }
+        $profileKey = null;
+        $profileKeyLength = 0;
+        foreach ((array) config('named_daily_reports', []) as $knownEmployeeKey => $profile) {
+            foreach ($nameKeys as $nameKey) {
+                if ($nameKey === $knownEmployeeKey || strpos($nameKey, $knownEmployeeKey) !== false) {
+                    if (strlen($knownEmployeeKey) > $profileKeyLength) {
+                        $profileKey = $knownEmployeeKey;
+                        $profileKeyLength = strlen($knownEmployeeKey);
+                    }
+                }
+            }
+        }
+        $namedProfile = $profileKey ? config('named_daily_reports.'.$profileKey) : null;
+        if ($viewName === null && $namedProfile) {
+            $viewName = 'essentials::hrm.reports.named_daily_report';
+        }
+        if ($viewName === null) {
+            $viewName = (stripos($desigName, 'media supervisor') !== false)
+                ? 'essentials::hrm.eod_media_supervisor_report'
+                : 'essentials::hrm.eod_daily_work_report';
+        }
+        $namedEmployeeName = trim((string) ($dwr['header']['employee_name'] ?? ''));
+        if ($namedEmployeeName === '') {
+            $namedEmployeeName = trim(($target_user->first_name ?? '').' '.($target_user->last_name ?? ''));
+        }
 
         return response()
-            ->view($viewName, compact('eod_report', 'dwr', 'target_user', 'date_obj'))
+            ->view($viewName, compact('eod_report', 'dwr', 'target_user', 'date_obj', 'namedProfile', 'namedEmployeeName'))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
     }
 
@@ -544,6 +595,44 @@ class KraKpiController extends Controller
         $plan_for_tomorrow = $filterRows($request->input('plan_for_tomorrow', []), [
             'priority', 'task_module', 'expected_output', 'estimated_time',
         ]);
+        $recruitment_summary = [];
+        foreach ([
+            'open_positions', 'applicants_received', 'screened', 'shortlisted', 'scheduled_tomorrow',
+            'interviews_today', 'rejected', 'selected_offered', 'on_hold',
+        ] as $metric) {
+            $recruitment_summary[$metric] = trim((string) $request->input('recruitment_summary.'.$metric, ''));
+        }
+        $candidate_interviews = $filterRows($request->input('candidate_interviews', []), [
+            'project', 'designation', 'candidate_name', 'interview_at', 'next_action',
+        ]);
+        $tomorrow_interviews = $filterRows($request->input('tomorrow_interviews', []), [
+            'project', 'designation', 'candidate_name', 'interview_at', 'next_action',
+        ]);
+        $other_tasks = $filterRows($request->input('other_tasks', []), [
+            'task', 'project', 'status', 'remarks',
+        ]);
+        $cleanNamedValue = function ($value, $depth = 0) use (&$cleanNamedValue) {
+            if ($depth > 5) {
+                return null;
+            }
+            if (is_array($value)) {
+                $clean = [];
+                foreach (array_slice($value, 0, 100, true) as $key => $item) {
+                    if (is_string($key) || is_int($key)) {
+                        $clean[$key] = $cleanNamedValue($item, $depth + 1);
+                    }
+                }
+                return $clean;
+            }
+            if (is_scalar($value)) {
+                return mb_substr(trim((string) $value), 0, 2000);
+            }
+            return null;
+        };
+        $named_report = $cleanNamedValue($request->input('named_report', []));
+        if (! is_array($named_report)) {
+            $named_report = [];
+        }
 
         $header_in = (array) $request->input('header', []);
         $sig_in = (array) $request->input('signatures', []);
@@ -564,6 +653,11 @@ class KraKpiController extends Controller
             'blockers' => $blockers,
             'plan_for_tomorrow' => $plan_for_tomorrow,
             'remarks' => trim((string) $request->input('remarks', '')),
+            'recruitment_summary' => $recruitment_summary,
+            'candidate_interviews' => $candidate_interviews,
+            'tomorrow_interviews' => $tomorrow_interviews,
+            'other_tasks' => $other_tasks,
+            'named_report' => $named_report,
             'signatures' => [
                 'prepared_by' => trim((string) ($sig_in['prepared_by'] ?? '')),
                 'reviewed_by' => trim((string) ($sig_in['reviewed_by'] ?? '')),
