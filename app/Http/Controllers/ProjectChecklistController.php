@@ -1295,17 +1295,11 @@ class ProjectChecklistController extends Controller
                 ->select($task_select_columns)
                 ->orderBy('project_tasks.created_at', 'desc');
 
-            $search_value = trim((string) (request()->input('search_value') ?: request()->input('search.value', '')));
+            $search_value = trim((string) request()->input('search_value', ''));
             if ($search_value !== '') {
-                $numeric_search = preg_replace('/^AT/i', '', $search_value);
-                $tasks->where(function ($q) use ($search_value, $numeric_search) {
+                $tasks->where(function ($q) use ($search_value) {
                     $q->where('project_tasks.task_name', 'like', '%' . $search_value . '%')
-                        ->orWhere('project_tasks.remark', 'like', '%' . $search_value . '%')
-                        ->orWhere('u.first_name', 'like', '%' . $search_value . '%')
-                        ->orWhere('u.last_name', 'like', '%' . $search_value . '%');
-                    if ($numeric_search !== '' && ctype_digit($numeric_search)) {
-                        $q->orWhere('project_tasks.id', 'like', '%' . $numeric_search . '%');
-                    }
+                        ->orWhere('project_tasks.remark', 'like', '%' . $search_value . '%');
                 });
             }
 
@@ -1344,13 +1338,8 @@ class ProjectChecklistController extends Controller
                 });
             }
             
-            // Location-based filtering for tasks for subadmins (skip if user is directly part of this project)
-            $is_project_member = (int) ($project->created_by ?? 0) === (int) $current_user->id
-                || (int) ($project->project_lead_id ?? 0) === (int) $current_user->id
-                || $project->users->contains('id', $current_user->id)
-                || $project->observers->contains('id', $current_user->id);
-
-            if (! $is_project_member && $user_role_id == 14 && ! $current_user->can('access_all_locations')) {
+            // Location-based filtering for tasks for subadmins
+            if ($user_role_id == 14 && ! $current_user->can('access_all_locations')) {
                 $permitted_locations = $current_user->permitted_locations($business_id);
                 if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
                     $tasks->where(function ($q) use ($permitted_locations) {
