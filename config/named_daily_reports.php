@@ -7,11 +7,6 @@ $ido = [
     'columns' => ['task' => 'Task', 'project' => 'Project', 'status' => 'Status', 'remark' => 'Remark'],
     'rows' => array_fill(0, 4, []),
 ];
-$summary = [
-    'key' => 'work_summary',
-    'title' => 'DAILY WORK SUMMARY',
-    'fields' => [],
-];
 $management = [
     'key' => 'management_summary',
     'title' => 'DAILY MANAGEMENT SUMMARY',
@@ -141,7 +136,7 @@ $add(['monikamishra', 'monika'], [
     'title'=>'DAILY WORK REPORT – MEDIA SUPERVISOR','designation'=>'Media Supervisor','tables'=>[
         $ido,
         ['key'=>'daily_targets','title'=>'DAILY TARGET VS. ACHIEVEMENT','columns'=>['work_type'=>'Work / Content Type','timeline'=>'Time Line','daily_target'=>'Daily Target','completed'=>'Completed','pending'=>'Pending','quality_remarks'=>'Quality / Remarks'],'rows'=>$mediaRows],
-    ], 'summaries'=>[array_merge(['key'=>'work_summary','title'=>'DAILY WORK SUMMARY','fields'=>$mediaSummary]), array_merge(['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>array_merge($videoManagement,['pending_videos'=>'Pending Videos'])]), $management],
+    ], 'summaries'=>[array_merge(['key'=>'work_summary','title'=>'DAILY WORK SUMMARY','fields'=>$mediaSummary]), array_merge(['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>array_merge($videoManagement,['pending_videos'=>'Pending Videos'])])],
 ]);
 
 $communicationRows = array_fill(0, 9, []);
@@ -159,7 +154,7 @@ $add(['shashikant', 'shashikantrajpoot'], [
     'title'=>'DAILY WORK REPORT – VIDEO EDITOR','designation'=>'Video Editor','tables'=>[
         $ido,
         ['key'=>'daily_targets','title'=>'DAILY TARGET VS. ACHIEVEMENT','columns'=>$videoColumns,'rows'=>$videoRows],
-    ],'summaries'=>[array_merge(['key'=>'work_summary','title'=>'DAILY WORK SUMMARY','fields'=>$videoSummary]),array_merge(['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>$videoManagement]),$management],
+    ],'summaries'=>[array_merge(['key'=>'work_summary','title'=>'DAILY WORK SUMMARY','fields'=>$videoSummary]),array_merge(['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>$videoManagement])],
 ]);
 
 $sumitProjects = array_map(static function($project,$target){return ['project'=>$project,'daily_target'=>$target];}, ['Jital','Adivasi Trove','Akalp','News Point MP','Adivasi Samachar','KrishiGK','Project / Page 07','Project / Page 08','Project / Page 09','Project / Page 10','Additional Project / Page'], ['1','2','1','4','2','Weekly 1','','','','','']);
@@ -173,11 +168,11 @@ $add(['sumit'], [
         ['key'=>'video_output_tracker','title'=>'VIDEO TYPE / OUTPUT TRACKER','columns'=>['video_type'=>'Video Type','assigned'=>'Assigned','completed'=>'Completed','under_editing'=>'Under Editing','pending_reason'=>'Pending / Reason'],'rows'=>$sumitTypes],
         ['key'=>'editing_activity','title'=>'DAILY VIDEO EDITING ACTIVITY TRACKER','columns'=>['activity'=>'Activity','daily_update'=>'Daily Update / Details','status'=>'Status','remarks'=>'Remarks / Issues'],'rows'=>$sumitActivities],
         ['key'=>'video_kpis','title'=>'DAILY VIDEO PRODUCTION KPI SUMMARY','columns'=>['kpi'=>'KPI','today'=>'Today','previous_day'=>'Previous Day','change'=>'Change'],'rows'=>$sumitKpis],
-    ],'summaries'=>[array_merge(['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>$videoManagement]),$management],
+    ],'summaries'=>[array_merge(['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>$videoManagement])],
 ]);
 
 $add(['shaguphtasalim'], [
-    'title'=>'DAILY OPERATIONS REPORT','designation'=>'Operations Manager','tables'=>[$ido],
+    'title'=>'DAILY OPERATIONS REPORT','designation'=>'Operations Manager','company'=>'','name_label'=>'Name','manager_label'=>'Reports To','tables'=>[$ido],
     'summaries'=>[
         ['key'=>'operations_snapshot','title'=>'1. DAILY OPERATIONS SNAPSHOT','fields'=>[
             'targets'=>'Targets Planned vs. Achieved Today','tasks'=>'Tasks Completed / Total Planned','deadlines'=>'Deadlines Missed / At Risk',
