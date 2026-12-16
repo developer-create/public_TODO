@@ -2933,7 +2933,7 @@ class ProjectChecklistController extends Controller
             $task->refresh();
 
             // Handle tags through centralized resolver (ensures unique colors for new tags).
-            if ($request->has('tag_names')) {
+            if ($request->has('tag_names') || $request->boolean('tag_names_present')) {
                 $business_id = (int) $request->session()->get('user.business_id');
                 $tag_ids = $this->resolveOrCreateProjectTagIds($business_id, (array) $request->input('tag_names', []));
                 $task->tags()->sync($tag_ids);

@@ -2050,6 +2050,7 @@
                 due_date: $('#edit_due_date').val(),
                 user_ids: $('#edit_user_ids').val(),
                 tag_names: $('#edit_tag_names').val(),
+                tag_names_present: 1,
                 priority: $('#edit_priority').val(),
                 task_template: $('#edit_task_template').val(),
                 template_video_place: $('#edit_template_video_place').val(),
@@ -3021,7 +3022,8 @@
                 width: '100%',
                 tags: true,
                 tokenSeparators: [','],
-                selectOnClose: true
+                placeholder: @json(__('Add tags')),
+                allowClear: true
             });
 
             colorizeTagChoices('#task_tag_names');
@@ -3369,7 +3371,8 @@
                 width: '100%',
                 tags: true,
                 tokenSeparators: [','],
-                selectOnClose: true
+                placeholder: @json(__('Add tags')),
+                allowClear: true
             });
 
             colorizeTagChoices('#edit_tag_names');
