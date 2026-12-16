@@ -191,7 +191,7 @@ class ChatController extends Controller
      */
     protected function getUploadLimits(): array
     {
-        $doc_limit = (int) config('constants.document_size_limit', 5000000);
+        $doc_limit = 100 * 1024 * 1024;
         $php_upload_max = $this->parsePhpSizeToBytes(ini_get('upload_max_filesize'));
         $php_post_max = $this->parsePhpSizeToBytes(ini_get('post_max_size'));
         $max_file_uploads = max(1, (int) ini_get('max_file_uploads') ?: 20);
@@ -469,7 +469,13 @@ class ChatController extends Controller
             );
 
             if ($has_media) {
-                Media::uploadMedia($business_id, $message, $request, 'media', false);
+                $prev_doc_limit = config('constants.document_size_limit');
+                config(['constants.document_size_limit' => $max_bytes]);
+                try {
+                    Media::uploadMedia($business_id, $message, $request, 'media', false);
+                } finally {
+                    config(['constants.document_size_limit' => $prev_doc_limit]);
+                }
                 $message->load('media');
             }
 

@@ -637,6 +637,40 @@
         height: 1px;
         opacity: 0;
     }
+    .chat-main {
+        position: relative;
+    }
+    .chat-drop-overlay {
+        position: absolute;
+        inset: 0;
+        background: rgba(37, 99, 235, 0.10);
+        border: 2px dashed #2563eb;
+        border-radius: 12px;
+        z-index: 40;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+    }
+    .chat-drop-overlay.active {
+        display: flex;
+    }
+    .chat-drop-overlay-box {
+        background: #ffffff;
+        color: #1e40af;
+        padding: 16px 28px;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px rgba(37, 99, 235, 0.18);
+        font-weight: 600;
+        font-size: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    html.akalp-dark .chat-drop-overlay-box {
+        background: #1e293b;
+        color: #93c5fd;
+    }
     .chat-voice-preview {
         display: none;
         padding: 8px 4px 2px;
@@ -1072,6 +1106,11 @@
                 </div>
 
                 @if($target_id > 0)
+                    <div class="chat-drop-overlay" id="chat_drop_overlay">
+                        <div class="chat-drop-overlay-box">
+                            <i class="fa fa-cloud-upload"></i> Drop files here to attach
+                        </div>
+                    </div>
                     <div class="chat-messages" id="chat_messages"></div>
                     @can('essentials.create_message')
                     <div class="chat-input-wrap">
@@ -1101,7 +1140,7 @@
                                 <div id="chat_file_list" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;"></div>
                                 <span class="remove-file" id="chat_remove_file" style="margin-left:auto;"><i class="fa fa-times"></i> Clear all</span>
                             </div>
-                            <small class="chat-composer-hint">@lang('purchase.max_file_size', ['size' => (config('constants.document_size_limit') / 1000000)]) &middot; Multiple files &amp; voice notes supported</small>
+                            <small class="chat-composer-hint">Max File size: 100MB &middot; Drag &amp; drop, multiple files &amp; voice notes supported</small>
                         </form>
                     </div>
                     @else
@@ -1208,6 +1247,8 @@
             ];
         @endphp
         var chatUploadLimits = @json($jsChatUploadLimits);
+        chatUploadLimits.max_file_bytes = 100 * 1024 * 1024;
+        chatUploadLimits.max_file_mb = 100;
 
         function formatChatBytes(bytes) {
             bytes = Number(bytes || 0);
@@ -1384,18 +1425,79 @@
             $('#chat_media_input').click();
         });
 
-        $('#chat_media_input').on('change', function () {
-            var files = this.files ? Array.from(this.files) : [];
-            if (!files.length) {
+        function addChatFiles(files) {
+            if (!files || !files.length) {
                 return;
             }
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                stopRecording();
+            }
             clearVoiceNote();
+            var maxBytes = 100 * 1024 * 1024;
+            var rejected = [];
             files.forEach(function (f) {
-                selectedChatFiles.push(f);
+                if (f.size > maxBytes) {
+                    rejected.push(f.name);
+                } else {
+                    selectedChatFiles.push(f);
+                }
             });
-            $(this).val('');
+            if (rejected.length) {
+                toastr.error('File size limit is 100 MB per file. Skipped: ' + rejected.join(', '));
+            }
             renderSelectedFilesPreview();
+        }
+
+        $('#chat_media_input').on('change', function () {
+            var files = this.files ? Array.from(this.files) : [];
+            addChatFiles(files);
+            $(this).val('');
         });
+
+        var $chatMain = $('.chat-main');
+        var $dropOverlay = $('#chat_drop_overlay');
+        var dragCounter = 0;
+
+        if ($chatMain.length && $dropOverlay.length) {
+            $chatMain.on('dragenter', function (e) {
+                if (!e.originalEvent || !e.originalEvent.dataTransfer || !e.originalEvent.dataTransfer.types || e.originalEvent.dataTransfer.types.indexOf('Files') === -1) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                dragCounter++;
+                $dropOverlay.addClass('active');
+            });
+
+            $chatMain.on('dragover', function (e) {
+                if (!e.originalEvent || !e.originalEvent.dataTransfer || !e.originalEvent.dataTransfer.types || e.originalEvent.dataTransfer.types.indexOf('Files') === -1) {
+                    return;
+                }
+                e.preventDefault();
+                e.stopPropagation();
+                e.originalEvent.dataTransfer.dropEffect = 'copy';
+            });
+
+            $chatMain.on('dragleave', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dragCounter = Math.max(0, dragCounter - 1);
+                if (dragCounter === 0) {
+                    $dropOverlay.removeClass('active');
+                }
+            });
+
+            $chatMain.on('drop', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dragCounter = 0;
+                $dropOverlay.removeClass('active');
+
+                var dt = e.originalEvent && e.originalEvent.dataTransfer;
+                var files = dt && dt.files ? Array.from(dt.files) : [];
+                addChatFiles(files);
+            });
+        }
 
         $(document).on('click', '.chat-remove-single-file', function (e) {
             e.preventDefault();
