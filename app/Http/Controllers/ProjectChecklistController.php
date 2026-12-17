@@ -421,7 +421,18 @@ class ProjectChecklistController extends Controller
         $tasksQuery = ProjectTask::whereHas('project', function ($q) use ($business_id) {
             $q->where('business_id', $business_id);
         });
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        $is_admin_dashboard_user = $currentUser->can('superadmin')
+            || $currentUser->hasRole('Admin#' . $business_id)
+            || $currentUser->roles()->where('name', 'like', 'Admin#%')->exists();
+
+        if (! $is_admin_dashboard_user && $currentUser->can('project_checklist.view_my_assigned_tasks')) {
+            $tasksQuery->where(function ($q) use ($current_user_id) {
+                $q->where('project_tasks.user_id', $current_user_id)
+                    ->orWhereHas('users', function ($uq) use ($current_user_id) {
+                        $uq->where('users.id', $current_user_id);
+                    });
+            });
+        } elseif (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
             $tasksQuery->whereHas('project', function ($q) use ($current_user_id) {
                 $q->whereUserIsAssignedOrObserver($current_user_id);
             });
@@ -3088,6 +3099,20 @@ class ProjectChecklistController extends Controller
         $overdue_only = (int) request()->input('overdue', 0) === 1;
         $team_only = (int) request()->input('team_only', 0) === 1;
         $current_user_id = (int) auth()->id();
+        $current_auth_user = auth()->user();
+        $is_admin_tasks_user = $current_auth_user->can('superadmin')
+            || $current_auth_user->hasRole('Admin#' . $business_id)
+            || $current_auth_user->roles()->where('name', 'like', 'Admin#%')->exists();
+
+        if (! $is_admin_tasks_user && $current_auth_user->can('project_checklist.view_my_assigned_tasks')) {
+            $tasksQuery->where(function ($q) use ($current_user_id) {
+                $q->where('project_tasks.user_id', $current_user_id)
+                    ->orWhereHas('users', function ($uq) use ($current_user_id) {
+                        $uq->where('users.id', $current_user_id);
+                    });
+            });
+        }
+
         if ($project_filter_id > 0) {
             $tasksQuery->where('project_checklist_id', $project_filter_id);
         }
