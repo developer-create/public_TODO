@@ -148,6 +148,26 @@ class EodPerformanceUtil
                 $manager_final_score
             );
 
+        if ($has_manual_dwr) {
+            $saved_task_rows = (array) ($daily_work_report['detailed_tasks'] ?? []);
+            $has_saved_task_details = collect($saved_task_rows)->contains(function ($row) {
+                return is_array($row) && (trim((string) ($row['planned_work'] ?? '')) !== '' || trim((string) ($row['actual_work_done'] ?? '')) !== '');
+            });
+            // Preserve manually entered task details, but backfill old reports that only had blank template rows.
+            if (! $has_saved_task_details) {
+                $live_report = $this->buildDailyWorkReportData(
+                    $business_id,
+                    $user,
+                    $date,
+                    $logs,
+                    $attendance_status,
+                    $kpi_score,
+                    $manager_final_score
+                );
+                $daily_work_report['detailed_tasks'] = $live_report['detailed_tasks'];
+            }
+        }
+
         if ($has_manual_dwr && is_array($daily_work_report['detailed_tasks'] ?? null)) {
             $manual_completed = self::countCompletedDetailedTasks($daily_work_report['detailed_tasks']);
             $tasks_completed_count = max($tasks_completed_count, $manual_completed);
@@ -291,12 +311,14 @@ class EodPerformanceUtil
 
         // Pull today's To-Dos for the user (created, scheduled, or updated today)
         $todos_today = ToDo::where('business_id', $business_id)
-            ->with(['projectChecklist'])
+            ->with(['projectChecklist', 'projectTask.project'])
             ->whereHas('users', function ($q) use ($user_id) {
                 $q->where('user_id', $user_id);
             })
             ->where(function ($q) use ($date_str) {
                 $q->whereDate('date', $date_str)
+                    ->orWhereDate('due_date', $date_str)
+                    ->orWhereDate('end_date', $date_str)
                     ->orWhereDate('created_at', $date_str)
                     ->orWhereDate('updated_at', $date_str);
             })
@@ -313,6 +335,8 @@ class EodPerformanceUtil
                 })
                 ->where(function ($q) use ($date_str) {
                     $q->whereDate('start_date', $date_str)
+                        ->orWhereDate('end_date', $date_str)
+                        ->orWhereDate('due_date', $date_str)
                         ->orWhereDate('created_at', $date_str)
                         ->orWhereDate('updated_at', $date_str);
                 })
@@ -330,12 +354,15 @@ class EodPerformanceUtil
         $sr = 1;
 
         foreach ($todos_today as $t) {
-            if (! empty($t->projectChecklist) && ! empty($t->projectChecklist->project_name)) {
-                $project_names[] = $t->projectChecklist->project_name;
+            $todo_project = $t->projectChecklist->project_name
+                ?? $t->projectTask->project->project_name
+                ?? 'General / Internal';
+            if ($todo_project !== 'General / Internal') {
+                $project_names[] = $todo_project;
             }
             $plain_desc = ! empty($t->description)
                 ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $t->description)))
-                : $t->task;
+                : (string) ($t->task ?? ('To-Do '.($t->task_id ?? $t->id)));
             $completion_date = ! empty($t->end_date)
                 ? Carbon::parse($t->end_date)->format('d-m-Y')
                 : $date->format('d-m-Y');
@@ -343,13 +370,13 @@ class EodPerformanceUtil
 
             $detailed_tasks[] = [
                 'sr_no' => $sr++,
-                'task_module' => ! empty($t->projectChecklist) ? $t->projectChecklist->project_name : ($t->task_id ?? 'To-Do'),
-                'planned_work' => $t->task,
-                'actual_work_done' => $plain_desc !== '' ? $plain_desc : $t->task,
+                'task_module' => $todo_project,
+                'planned_work' => $t->task ?? ('To-Do '.($t->task_id ?? $t->id)),
+                'actual_work_done' => $plain_desc !== '' ? $plain_desc : (string) ($t->task ?? ''),
                 'status' => $t->status ?: 'In progress',
                 'time_spend' => $time_spend,
                 'completion_date' => $completion_date,
-                'remarks' => '',
+                'remarks' => $plain_desc !== '' ? $plain_desc : (string) $t->task,
             ];
         }
 
@@ -371,7 +398,7 @@ class EodPerformanceUtil
                 'status' => $status_label,
                 'time_spend' => '-',
                 'completion_date' => $completion_date,
-                'remarks' => '',
+                'remarks' => ! empty($pt->remark) ? (string) $pt->remark : (string) $pt->task_name,
             ];
         }
 
