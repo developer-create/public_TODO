@@ -4,6 +4,7 @@
     $savedTables = $saved['tables'] ?? [];
     $savedSummaries = $saved['summaries'] ?? [];
     $sections = $namedProfile['tables'] ?? [];
+    $taskRemarksManual = ! empty($dwr['task_remarks_manual']);
     $autoTasks = array_values(array_filter((array) ($dwr['detailed_tasks'] ?? []), static function ($task) {
         return is_array($task) && (trim((string) ($task['planned_work'] ?? '')) !== '' || trim((string) ($task['actual_work_done'] ?? '')) !== '');
     }));
@@ -82,7 +83,7 @@
                         <td><input class="edit" name="detailed_tasks[{{ $i }}][task_module]" value="{{ $task['task_module'] ?? '' }}"><div class="view-value">{{ $task['task_module'] ?? '' }}</div></td>
                         <td><input class="edit" name="detailed_tasks[{{ $i }}][planned_work]" value="{{ $task['planned_work'] ?? $task['task_module'] ?? '' }}"><div class="view-value">{{ $task['planned_work'] ?? $task['task_module'] ?? '' }}</div></td>
                         <td><input class="edit" name="detailed_tasks[{{ $i }}][status]" value="{{ $task['status'] ?? '' }}"><div class="view-value">{{ $task['status'] ?? '' }}</div></td>
-                        @php $remarkValue = trim((string) ($task['remarks'] ?? '')) !== '' ? $task['remarks'] : (trim((string) ($task['actual_work_done'] ?? '')) !== '' ? $task['actual_work_done'] : ($task['planned_work'] ?? '')); @endphp
+                        @php $remarkValue = $taskRemarksManual ? (string) ($task['remarks'] ?? '') : ''; @endphp
                         <td><input class="edit" name="detailed_tasks[{{ $i }}][remarks]" value="{{ $remarkValue }}"><div class="view-value">{{ $remarkValue }}</div></td>
                     </tr>
                 @empty
@@ -108,8 +109,8 @@
                                     'planned' => $task['planned_work'] ?? '',
                                     'actual' => $task['actual_work_done'] ?? '',
                                     'status' => $task['status'] ?? '',
-                                    'remark' => trim((string) ($task['remarks'] ?? '')) !== '' ? $task['remarks'] : (trim((string) ($task['actual_work_done'] ?? '')) !== '' ? $task['actual_work_done'] : ($task['planned_work'] ?? '')),
-                                    'remarks' => trim((string) ($task['remarks'] ?? '')) !== '' ? $task['remarks'] : (trim((string) ($task['actual_work_done'] ?? '')) !== '' ? $task['actual_work_done'] : ($task['planned_work'] ?? '')),
+                                    'remark' => $taskRemarksManual ? (string) ($task['remarks'] ?? '') : '',
+                                    'remarks' => $taskRemarksManual ? (string) ($task['remarks'] ?? '') : '',
                                     'actual_work_done' => $task['actual_work_done'] ?? '',
                                     'planned_work' => $task['planned_work'] ?? '',
                                     'time_spend' => $task['time_spend'] ?? '',

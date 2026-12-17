@@ -1,3 +1,6 @@
+@php
+    $taskRemarksManual = ! empty($dwr['task_remarks_manual']);
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -356,7 +359,7 @@
                             <td>{{ $row['status'] ?? '-' }}</td>
                             <td>{{ $row['time_spend'] ?? '-' }}</td>
                             <td>{{ $row['completion_date'] ?? '-' }}</td>
-                            <td>{{ trim((string) ($row['remarks'] ?? '')) !== '' ? $row['remarks'] : (trim((string) ($row['actual_work_done'] ?? '')) !== '' ? $row['actual_work_done'] : ($row['planned_work'] ?? '-')) }}</td>
+                            <td>{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}</td>
                         </tr>
                     @empty
                         <tr class="empty-row"><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
@@ -387,7 +390,7 @@
                             <td><input type="text" name="detailed_tasks[{{ $idx }}][status]" class="dwr-input" value="{{ $row['status'] ?? '' }}" placeholder="Completed"></td>
                             <td><input type="text" name="detailed_tasks[{{ $idx }}][time_spend]" class="dwr-input" value="{{ $row['time_spend'] ?? '' }}" placeholder="2 hrs"></td>
                             <td><input type="text" name="detailed_tasks[{{ $idx }}][completion_date]" class="dwr-input" value="{{ $row['completion_date'] ?? '' }}" placeholder="DD-MM-YYYY"></td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" value="{{ $row['remarks'] ?? '' }}"></td>
+                            <td><input type="text" name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" value="{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}"></td>
                             <td style="text-align:center;"><button type="button" class="btn-del-row" onclick="removeRow(this)">&times;</button></td>
                         </tr>
                     @endforeach

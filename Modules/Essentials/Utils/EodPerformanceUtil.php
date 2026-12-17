@@ -376,7 +376,7 @@ class EodPerformanceUtil
                 'status' => $t->status ?: 'In progress',
                 'time_spend' => $time_spend,
                 'completion_date' => $completion_date,
-                'remarks' => $plain_desc !== '' ? $plain_desc : (string) $t->task,
+                'remarks' => '',
             ];
         }
 
@@ -398,7 +398,7 @@ class EodPerformanceUtil
                 'status' => $status_label,
                 'time_spend' => '-',
                 'completion_date' => $completion_date,
-                'remarks' => ! empty($pt->remark) ? (string) $pt->remark : (string) $pt->task_name,
+                'remarks' => '',
             ];
         }
 
@@ -416,7 +416,7 @@ class EodPerformanceUtil
                 'status' => ((float) $l->completion_percent >= 100) ? 'Completed' : (number_format((float) $l->completion_percent, 0).'% Done'),
                 'time_spend' => ! empty($l->metric_achieved) ? $l->metric_achieved : '-',
                 'completion_date' => $date->format('d-m-Y'),
-                'remarks' => ! empty($l->manager_remarks) ? $l->manager_remarks : ($l->metric_achieved ?? '-'),
+                'remarks' => '',
             ];
         }
 

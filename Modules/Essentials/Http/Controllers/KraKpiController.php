@@ -575,11 +575,14 @@ class KraKpiController extends Controller
             return $out;
         };
 
+        $saved_report_data = is_array($eod_report->summary_json) ? ($eod_report->summary_json['daily_work_report'] ?? []) : [];
         $submitted_task_rows = $request->input('detailed_tasks');
         if (! $request->exists('detailed_tasks')) {
-            $saved_report_data = is_array($eod_report->summary_json) ? ($eod_report->summary_json['daily_work_report'] ?? []) : [];
             $submitted_task_rows = $saved_report_data['detailed_tasks'] ?? [];
         }
+        $task_remarks_manual = $request->exists('detailed_tasks')
+            ? true
+            : ! empty($saved_report_data['task_remarks_manual']);
         $detailed_tasks = $filterRows($submitted_task_rows, [
             'sr_no', 'task_module', 'planned_work', 'actual_work_done', 'status', 'time_spend', 'completion_date', 'remarks',
         ]);
@@ -662,6 +665,7 @@ class KraKpiController extends Controller
             ], $header_extra),
             'work_summary' => trim((string) $request->input('work_summary', '')),
             'detailed_tasks' => $detailed_tasks,
+            'task_remarks_manual' => $task_remarks_manual,
             'bugs_issues' => $bugs_issues,
             'meetings' => $meetings,
             'blockers' => $blockers,

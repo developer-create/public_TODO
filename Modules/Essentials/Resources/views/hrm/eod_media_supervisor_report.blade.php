@@ -1,6 +1,7 @@
 @php
     $header = $dwr['header'] ?? [];
     $detailed_tasks = $dwr['detailed_tasks'] ?? [];
+    $taskRemarksManual = ! empty($dwr['task_remarks_manual']);
     $edit_tasks = !empty($detailed_tasks) ? $detailed_tasks : [
         ['sr_no' => 1, 'task_module' => '', 'planned_work' => '', 'actual_work_done' => '', 'status' => '', 'time_spend' => '', 'completion_date' => '', 'remarks' => '']
     ];
@@ -196,7 +197,7 @@
                                 <td style="text-align:center;">{{ $row['sr_no'] ?? $loop->iteration }}</td>
                                 <td>{{ $row['task_module'] ?? '-' }}</td>
                                 <td>{{ $row['planned_work'] ?? ($row['actual_work_done'] ?? '-') }}</td>
-                                <td>{{ trim((string) ($row['remarks'] ?? '')) !== '' ? $row['remarks'] : (trim((string) ($row['actual_work_done'] ?? '')) !== '' ? $row['actual_work_done'] : ($row['planned_work'] ?? '-')) }}</td>
+                                <td>{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}</td>
                                 <td style="text-align:center;">{{ $row['status'] ?? '-' }}</td>
                                 <td style="text-align:center;">{{ $row['time_spend'] ?? '-' }}</td>
                                 <td style="text-align:center;">{{ $row['completion_date'] ?? '-' }}</td>
@@ -228,7 +229,7 @@
                                     <input type="text" name="detailed_tasks[{{ $idx }}][planned_work]" class="dwr-input" value="{{ $row['planned_work'] ?? '' }}">
                                     <input type="hidden" name="detailed_tasks[{{ $idx }}][actual_work_done]" value="{{ $row['actual_work_done'] ?? ($row['planned_work'] ?? '') }}">
                                 </td>
-                                <td><input type="text" name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" value="{{ $row['remarks'] ?? '' }}"></td>
+                                <td><input type="text" name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" value="{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}"></td>
                                 <td><input type="text" name="detailed_tasks[{{ $idx }}][status]" class="dwr-input" value="{{ $row['status'] ?? '' }}"></td>
                                 <td><input type="text" name="detailed_tasks[{{ $idx }}][time_spend]" class="dwr-input" value="{{ $row['time_spend'] ?? '' }}"></td>
                                 <td><input type="text" name="detailed_tasks[{{ $idx }}][completion_date]" class="dwr-input" value="{{ $row['completion_date'] ?? '' }}"></td>
