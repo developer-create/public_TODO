@@ -1338,6 +1338,21 @@ class ProjectChecklistController extends Controller
                 });
             }
             
+            // Restrict to only tasks assigned to the current user if role has 'project_checklist.view_my_assigned_tasks'
+            $is_admin_user = $current_user->can('superadmin')
+                || $current_user->hasRole('Admin#' . $business_id)
+                || $current_user->roles()->where('name', 'like', 'Admin#%')->exists();
+
+            if (! $is_admin_user && $current_user->can('project_checklist.view_my_assigned_tasks')) {
+                $uid = (int) $current_user->id;
+                $tasks->where(function ($q) use ($uid) {
+                    $q->where('project_tasks.user_id', $uid)
+                        ->orWhereHas('users', function ($uq) use ($uid) {
+                            $uq->where('users.id', $uid);
+                        });
+                });
+            }
+
             // Location-based filtering for tasks for subadmins
             if ($user_role_id == 14 && ! $current_user->can('access_all_locations')) {
                 $permitted_locations = $current_user->permitted_locations($business_id);
