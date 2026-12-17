@@ -243,7 +243,15 @@ class Util
             $mysql_format = 'Y-m-d H:i:s';
         }
 
-        return ! empty($date_format) ? \Carbon::createFromFormat($date_format, $date)->format($mysql_format) : null;
+        if (empty($date_format) || empty($date)) {
+            return null;
+        }
+
+        try {
+            return \Carbon::createFromFormat($date_format, $date)->format($mysql_format);
+        } catch (\Exception $e) {
+            return \Carbon::parse($date)->format($mysql_format);
+        }
     }
 
     /**

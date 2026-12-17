@@ -209,16 +209,15 @@ class ManageUserController extends Controller
                 'role' => 'required|exists:roles,id',
             ]);
 
-            if (! empty($request->input('dob'))) {
-                $request['dob'] = $this->moduleUtil->uf_date($request->input('dob'));
-            }
-
-            if (! empty($request->input('joining_date'))) {
-                $request['joining_date'] = $this->moduleUtil->uf_date($request->input('joining_date'));
-            }
-
-            if (! empty($request->input('leaving_date'))) {
-                $request['leaving_date'] = $this->moduleUtil->uf_date($request->input('leaving_date'));
+            foreach (['dob', 'joining_date', 'leaving_date'] as $dateField) {
+                $dateVal = $request->input($dateField);
+                if (! empty($dateVal)) {
+                    try {
+                        $request[$dateField] = $this->moduleUtil->uf_date($dateVal);
+                    } catch (\Exception $e) {
+                        $request[$dateField] = \Carbon\Carbon::parse($dateVal)->format('Y-m-d');
+                    }
+                }
             }
 
             $request['cmmsn_percent'] = ! empty($request->input('cmmsn_percent')) ? $this->moduleUtil->num_uf($request->input('cmmsn_percent')) : 0;
