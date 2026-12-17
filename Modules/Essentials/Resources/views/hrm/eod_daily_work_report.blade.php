@@ -337,8 +337,8 @@
                 <thead>
                     <tr>
                         <th style="width:6%;">Sr. No.</th>
-                        <th style="width:14%;">Task / Module</th>
-                        <th style="width:16%;">Planned Work</th>
+                        <th style="width:14%;">Project / Module</th>
+                        <th style="width:16%;">Task</th>
                         <th style="width:18%;">Actual Work Done</th>
                         <th style="width:10%;">Status</th>
                         <th style="width:9%;">Time Spend</th>
@@ -356,7 +356,7 @@
                             <td>{{ $row['status'] ?? '-' }}</td>
                             <td>{{ $row['time_spend'] ?? '-' }}</td>
                             <td>{{ $row['completion_date'] ?? '-' }}</td>
-                            <td>{{ $row['remarks'] ?? '-' }}</td>
+                            <td>{{ trim((string) ($row['remarks'] ?? '')) !== '' ? $row['remarks'] : (trim((string) ($row['actual_work_done'] ?? '')) !== '' ? $row['actual_work_done'] : ($row['planned_work'] ?? '-')) }}</td>
                         </tr>
                     @empty
                         <tr class="empty-row"><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
@@ -367,8 +367,8 @@
                 <thead>
                     <tr>
                         <th style="width:6%;">Sr.</th>
-                        <th style="width:13%;">Task / Module</th>
-                        <th style="width:15%;">Planned Work</th>
+                        <th style="width:13%;">Project / Module</th>
+                        <th style="width:15%;">Task</th>
                         <th style="width:17%;">Actual Work Done</th>
                         <th style="width:10%;">Status</th>
                         <th style="width:9%;">Time Spend</th>

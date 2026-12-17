@@ -575,7 +575,12 @@ class KraKpiController extends Controller
             return $out;
         };
 
-        $detailed_tasks = $filterRows($request->input('detailed_tasks', []), [
+        $submitted_task_rows = $request->input('detailed_tasks');
+        if (! $request->exists('detailed_tasks')) {
+            $saved_report_data = is_array($eod_report->summary_json) ? ($eod_report->summary_json['daily_work_report'] ?? []) : [];
+            $submitted_task_rows = $saved_report_data['detailed_tasks'] ?? [];
+        }
+        $detailed_tasks = $filterRows($submitted_task_rows, [
             'sr_no', 'task_module', 'planned_work', 'actual_work_done', 'status', 'time_spend', 'completion_date', 'remarks',
         ]);
         foreach ($detailed_tasks as $i => &$dt) {
@@ -636,16 +641,25 @@ class KraKpiController extends Controller
 
         $header_in = (array) $request->input('header', []);
         $sig_in = (array) $request->input('signatures', []);
+        $header_extra = [];
+        foreach ($header_in as $key => $value) {
+            if (in_array($key, ['employee_name', 'designation', 'reporting_manager', 'date', 'project_client', 'work_mode'], true)
+                || ! preg_match('/^[a-zA-Z0-9_]{1,60}$/', (string) $key)
+                || ! is_scalar($value)) {
+                continue;
+            }
+            $header_extra[$key] = mb_substr(trim((string) $value), 0, 255);
+        }
 
         $dwr = [
-            'header' => [
+            'header' => array_merge([
                 'employee_name' => trim((string) ($header_in['employee_name'] ?? '')),
                 'designation' => trim((string) ($header_in['designation'] ?? '')),
                 'reporting_manager' => trim((string) ($header_in['reporting_manager'] ?? '')),
                 'date' => trim((string) ($header_in['date'] ?? $date_obj->format('d-m-Y'))),
                 'project_client' => trim((string) ($header_in['project_client'] ?? '')),
                 'work_mode' => trim((string) ($header_in['work_mode'] ?? 'Office')),
-            ],
+            ], $header_extra),
             'work_summary' => trim((string) $request->input('work_summary', '')),
             'detailed_tasks' => $detailed_tasks,
             'bugs_issues' => $bugs_issues,

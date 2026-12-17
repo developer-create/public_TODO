@@ -31,13 +31,13 @@
     <div class="nav-tabs-custom">
         <ul class="nav nav-tabs">
             <li class="active">
-                <a href="#daily_report_details_tab" data-toggle="tab">
-                    <i class="fa fa-edit"></i> Daily Report Details
+                <a href="#recent_eod_reports_tab" data-toggle="tab">
+                    <i class="fa fa-history"></i> Recent EOD Performance Reports
                 </a>
             </li>
             <li>
-                <a href="#recent_eod_reports_tab" data-toggle="tab">
-                    <i class="fa fa-history"></i> Recent EOD Performance Reports
+                <a href="#daily_report_details_tab" data-toggle="tab">
+                    <i class="fa fa-edit"></i> Daily Report Details
                 </a>
             </li>
             @if(!empty($can_manage_team))
@@ -51,7 +51,7 @@
 
         <div class="tab-content">
             {{-- TAB 1: Daily Report Details (Additional Sections 3 to 7) --}}
-            <div class="tab-pane active" id="daily_report_details_tab">
+            <div class="tab-pane" id="daily_report_details_tab">
                 @if($my_eod_today)
                     <div class="callout callout-info">
                         <strong>EOD Snapshot ({{ $selected_date }}):</strong>
@@ -249,7 +249,7 @@
             </div>
 
             {{-- TAB 2: Recent EOD Performance Reports --}}
-            <div class="tab-pane" id="recent_eod_reports_tab">
+            <div class="tab-pane active" id="recent_eod_reports_tab">
                 @if($my_eod_today)
                     <div class="callout callout-info">
                         <strong>EOD Snapshot ({{ $selected_date }}):</strong>

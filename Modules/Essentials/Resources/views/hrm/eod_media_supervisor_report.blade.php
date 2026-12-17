@@ -196,7 +196,7 @@
                                 <td style="text-align:center;">{{ $row['sr_no'] ?? $loop->iteration }}</td>
                                 <td>{{ $row['task_module'] ?? '-' }}</td>
                                 <td>{{ $row['planned_work'] ?? ($row['actual_work_done'] ?? '-') }}</td>
-                                <td>{{ $row['remarks'] ?? '' }}</td>
+                                <td>{{ trim((string) ($row['remarks'] ?? '')) !== '' ? $row['remarks'] : (trim((string) ($row['actual_work_done'] ?? '')) !== '' ? $row['actual_work_done'] : ($row['planned_work'] ?? '-')) }}</td>
                                 <td style="text-align:center;">{{ $row['status'] ?? '-' }}</td>
                                 <td style="text-align:center;">{{ $row['time_spend'] ?? '-' }}</td>
                                 <td style="text-align:center;">{{ $row['completion_date'] ?? '-' }}</td>

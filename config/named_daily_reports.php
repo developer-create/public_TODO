@@ -4,7 +4,7 @@
 $ido = [
     'key' => 'ido_tasks',
     'title' => 'UPDATE FROM I-DO (Auto Fetch)',
-    'columns' => ['task' => 'Task', 'project' => 'Project', 'status' => 'Status', 'remark' => 'Remark'],
+    'columns' => ['sr_no' => 'S. No.', 'project' => 'Project', 'task' => 'Task', 'status' => 'Status', 'remark' => 'Remark'],
     'rows' => array_fill(0, 4, []),
 ];
 $management = [
@@ -180,6 +180,118 @@ $add(['shaguphtasalim'], [
         ]],
         $management,
     ],
+]);
+
+$add(['poonam'], [
+    'title' => 'DAILY WORK REPORT', 'designation' => 'Software Developer', 'subtitle' => 'Software Developer','employee_default'=>'Poonam',
+    'manager_default' => 'Ravindra Jain',
+    'meta_fields' => [
+        ['Employee Name', 'employee_name', ''], ['Date', 'date', ''],
+        ['Designation', 'designation', 'Software Developer'], ['Project / Client', 'project_client', ''],
+        ['Reporting Manager', 'reporting_manager', 'Ravindra Jain'], ['Work Mode', 'work_mode', 'Office'],
+    ],
+    'tables' => [
+        ['key'=>'developer_tasks','title'=>'2. Detailed Task Report','columns'=>[
+            'sr_no'=>'Sr. No.','project'=>'Project / Module','task'=>'Task','actual'=>'Actual Work Done',
+            'status'=>'Status','time_spent'=>'Time Spend','completion_date'=>'Project Completion Date','remarks'=>'Remarks',
+        ],'rows'=>[['sr_no'=>'1']]],
+        ['key'=>'blockers','title'=>'5. Blockers / Dependencies','columns'=>['blocker'=>'Blocker / Dependency','impact'=>'Impact','support'=>'Required Support','owner_eta'=>'Owner / ETA'],'rows'=>[[]]],
+        ['key'=>'tomorrow_plan','title'=>'6. Plan for Tomorrow','columns'=>['priority'=>'Priority','task'=>'Task / Module','output'=>'Expected Output','estimated_time'=>'Estimated Time'],'rows'=>[[]]],
+    ],
+    'summaries' => [
+        ['key'=>'work_summary','title'=>"1. Today's Work Summary",'fields'=>['summary'=>'Summary']],
+        ['key'=>'remarks','title'=>'7. Remarks','fields'=>['remarks'=>'Remarks'],'defaults'=>['remarks'=>'Tonight I will complete the server migration']],
+    ],
+]);
+
+$add(['vinaykumarpatel','vinay'], [
+    'title'=>'DAILY WORK REPORT – E-COMMERCE MANAGER','designation'=>'E-Commerce Manager','employee_default'=>'Mr. Vinay Kumar Patel',
+    'meta_fields'=>[['Employee Name','employee_name','Mr. Vinay Kumar Patel'],['Date','date',''],['Designation','designation','E-Commerce Manager'],['Reporting Manager','reporting_manager','']],
+    'tables'=>[
+        ['key'=>'ecommerce_daily_work','title'=>'DAILY WORK TRACKER','columns'=>[
+            'work_area'=>'Work Area','daily_update'=>'Daily Update / Details','daily_target'=>'Daily Target','timeline'=>'Time Line','status'=>'Status','remarks'=>'Remarks / Issues',
+        ],'rows'=>[
+            ['work_area'=>'Marketplaces','daily_update'=>'Amazon / Flipkart / Meesho / Website / Other'],['work_area'=>'Orders','daily_update'=>'Total orders received / processed / pending'],
+            ['work_area'=>'Sales','daily_update'=>'Total sales value / GMV'],['work_area'=>'Returns & Cancellations','daily_update'=>'Number of returns/cancellations and reasons'],
+            ['work_area'=>'Product Listings','daily_update'=>'New products listed / existing listings updated'],['work_area'=>'Inventory','daily_update'=>'Stock checked / low-stock / out-of-stock SKUs'],
+            ['work_area'=>'Pricing','daily_update'=>'Price updates / competitor price checks'],['work_area'=>'Promotions & Offers','daily_update'=>'Deals, discounts, coupons and offers managed'],
+            ['work_area'=>'Marketplace Ads','daily_update'=>'Campaigns monitored / optimized'],['work_area'=>'Website','daily_update'=>'Product, order, payment or technical issues checked'],
+            ['work_area'=>'Customer Queries','daily_update'=>'Queries / complaints handled'],['work_area'=>'Seller Account Health','daily_update'=>'Warnings, ratings, policy/account issues'],
+            ['work_area'=>'Competitor Analysis','daily_update'=>'Competitor pricing, products and offers reviewed'],['work_area'=>'Analytics','daily_update'=>'Sales, traffic, conversion and campaign performance reviewed'],
+            ['work_area'=>'Team Coordination','daily_update'=>'Tasks assigned / followed up with team'],['work_area'=>'Issues / Escalations','daily_update'=>'Operational or marketplace issues and action taken'],
+            ['work_area'=>'Pending Tasks','daily_update'=>'Tasks carried forward with expected completion'],['work_area'=>'Plan for Tomorrow','daily_update'=>'Priority tasks for next working day'],
+        ]],
+        ['key'=>'ecommerce_kpis','title'=>'DAILY KPI SUMMARY','columns'=>['kpi'=>'KPI','today'=>'Today','previous_day'=>'Previous Day','change'=>'Change'],'rows'=>array_map(static function($kpi){return ['kpi'=>$kpi];},[
+            'Total Orders','Total Sales','Average Order Value','Returns','Cancellations','Marketplace Orders','Website Orders','Ad Spend','Ad Sales','ROAS','Website Traffic','Conversion Rate','Low-Stock SKUs',
+        ])],
+    ],
+    'summaries'=>[['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>[
+        'achievement'=>'Major Achievement','issue'=>'Major Issue','action'=>'Action Taken','pending_other_team'=>'Pending from Other Team / Department','tomorrow_priority'=>"Tomorrow's Priority",
+    ]]],
+]);
+
+$fanPageProfile = [
+    'title'=>'FAN PAGE SHARING – DAILY WORK REPORT',
+    'subtitle'=>'Individual Reporting Format | To be submitted separately by each team member',
+    'company'=>'','designation'=>'Fan Page Sharing Team','meta_layout'=>'field_value',
+    'meta_fields'=>[['Employee Name','employee_name',''],['Reporting Date','date',''],['Department / Team','department','Fan Page Sharing Team']],
+    'tables'=>[
+        ['key'=>'ido_tasks','title'=>'UPDATE FROM I-DO (Auto Fetch)','columns'=>['sr_no'=>'S. No.','project'=>'Project','task'=>'Task','status'=>'Status','remark'=>'Remark'],'rows'=>array_map(static function($i){return ['sr_no'=>(string)$i];},range(1,4))],
+        ['key'=>'sharing_summary','title'=>'2. Daily Sharing & Posting Summary','columns'=>['activity'=>'Platform / Activity','target'=>'Target','completed'=>'Completed','pending'=>'Pending','remarks'=>'Remarks'],'rows'=>[
+            ['activity'=>'Baaz Ki Nazar'],['activity'=>'US Fan Pages Sharing'],['activity'=>'WhatsApp Sharing'],['activity'=>'Other assigned pages / platforms'],['activity'=>'Total'],
+        ]],
+        ['key'=>'sharing_records','title'=>'3. Detailed Sharing Record','columns'=>['sr_no'=>'S. No.','page'=>'Page / Account / Group Name','platform'=>'Platform','posts_shared'=>'No. of Posts Shared','proof'=>'Post / Proof Link or Screenshot Reference'],'rows'=>array_map(static function($i){return ['sr_no'=>(string)$i];},range(1,5))],
+        ['key'=>'sharing_issues','title'=>'4. Issues, Pending Work & Support Required','columns'=>['sr_no'=>'S. No.','issue'=>'Issue / Pending Task','reason'=>'Reason','action'=>'Action Taken / Support Required','closure'=>'Expected Closure'],'rows'=>array_map(static function($i){return ['sr_no'=>(string)$i];},range(1,3))],
+    ],
+    'summaries'=>[
+        ['key'=>'end_of_day','title'=>'5. End-of-Day Confirmation','fields'=>[
+            'tasks_complete'=>'Were all assigned tasks completed?','pending_reason'=>'If no, mention pending tasks and reason.',
+            'proof_recorded'=>'Have sharing links / screenshots been attached or recorded?','supervisor_support'=>'Any support or clarification required from the supervisor?',
+        ]],
+        ['key'=>'operations_review','title'=>"Operation's Review",'fields'=>['review'=>'Review']],
+    ],
+];
+$add(['kritika','kritikasingh'], array_replace_recursive($fanPageProfile, ['employee_default'=>'Kritika']));
+$add(['durga'], array_replace_recursive($fanPageProfile, ['employee_default'=>'Durga']));
+$add(['pooja','poojafanpage'], array_replace_recursive($fanPageProfile, ['employee_default'=>'Pooja']));
+
+$sonamProjects = [
+    ['key'=>'jital_project','title'=>'Jital PROJECT','rows'=>[
+        ['project'=>'Reel Thumb','daily_target'=>'1'],['project'=>'Event Graphic','daily_target'=>'2'],['project'=>'YouTube Thumb','daily_target'=>'1'],['project'=>'Paid campaigns','daily_target'=>'2'],['project'=>'Covers, Banner, & Print Material'],
+        ['project'=>'Project / Page 06'],['project'=>'Project / Page 07'],['project'=>'Project / Page 08'],['project'=>'Project / Page 09'],['project'=>'Project / Page 10'],['project'=>'Additional Project / Page'],
+    ]],
+    ['key'=>'adivasi_trove_project','title'=>'Adivasi Trove PROJECT','rows'=>[
+        ['project'=>'Event','daily_target'=>'2'],['project'=>'Reel Thumb','daily_target'=>'1'],['project'=>'E-commerce Material','daily_target'=>'2'],['project'=>'Pinterest Poster','daily_target'=>'1'],['project'=>'Paid campaigns'],['project'=>'Covers, Banner, & Print Material'],
+        ['project'=>'Project / Page 06'],['project'=>'Project / Page 07'],['project'=>'Project / Page 08'],['project'=>'Project / Page 09'],['project'=>'Project / Page 10'],['project'=>'Additional Project / Page'],
+    ]],
+    ['key'=>'sb_mds_project','title'=>'SB / MDS PROJECT','rows'=>[['project'=>'Graphic','daily_target'=>'1'],[],[]]],
+    ['key'=>'akalp_project','title'=>'Akalp PROJECT','rows'=>[['project'=>'Graphic','daily_target'=>'1'],[],[]]],
+    ['key'=>'krishigk_project','title'=>'KrishiGK PROJECT','rows'=>[['project'=>'Graphic','daily_target'=>'1'],[],[]]],
+];
+$sonamProjectTables = [];
+foreach ($sonamProjects as $projectSection) {
+    $sonamProjectTables[] = [
+        'key'=>$projectSection['key'], 'title'=>$projectSection['title'],
+        'columns'=>['project'=>'Project / Page','daily_target'=>'Daily Target','timeline'=>'Time Line','design_type'=>'Design Type','design_count'=>'No. of Designs','details'=>'Work Completed / Details','status_remarks'=>'Status / Remarks'],
+        'rows'=>$projectSection['rows'],
+    ];
+}
+$add(['sonam','sonamsharma'], [
+    'title'=>'DAILY WORK REPORT – GRAPHIC DESIGNER','designation'=>'Graphic Designer','employee_default'=>'Sonam',
+    'tables'=>array_merge([$ido],$sonamProjectTables,[
+        ['key'=>'design_output_tracker','title'=>'DESIGN TYPE / OUTPUT TRACKER','columns'=>['design_type'=>'Design Type','assigned'=>'Assigned','completed'=>'Completed','under_design'=>'Under Design','pending_reason'=>'Pending / Reason'],'rows'=>array_map(static function($type){return ['design_type'=>$type];},[
+            'Social Media Posts','Instagram / Facebook Creatives','Story Designs','YouTube Thumbnails','Reel / Short Covers','Website Banners','E-commerce Banners / Creatives','Advertisement Creatives','Event / Campaign Designs','Office / Print Designs','Infographics','Presentation / Corporate Designs','Other',
+        ])],
+        ['key'=>'design_activity','title'=>'DAILY DESIGN ACTIVITY TRACKER','columns'=>['activity'=>'Activity','daily_update'=>'Daily Update / Details','status'=>'Status','remarks'=>'Remarks / Issues'],'rows'=>array_map(static function($activity){return ['activity'=>$activity];},[
+            'Design brief received and understood','Creative concept / reference research','Social media creative designing','Banner / advertisement designing','Thumbnail designing','Website / e-commerce creative designing','Print / office material designing','Infographic / presentation designing','Image editing / retouching','Typography, layout and visual hierarchy','Branding, logo and brand guideline check','Color correction / image enhancement','Final quality check','Design export in required formats / sizes','Client / manager feedback incorporated','Revision requests completed','Pending designs / blockers','Next-day design plan',
+        ])],
+        ['key'=>'design_kpis','title'=>'DAILY DESIGN PRODUCTION KPI SUMMARY','columns'=>['kpi'=>'KPI','today'=>'Today','previous_day'=>'Previous Day','change'=>'Change'],'rows'=>array_map(static function($kpi){return ['kpi'=>$kpi];},[
+            'Total Designs Completed','Social Media Creatives','Thumbnails Completed','Banners Completed','Advertisement Creatives','Print / Office Designs','Other Designs','Designs Under Progress','Designs Pending','Revisions Completed','Average Turnaround Time','Designs Delivered / Handed Over',
+        ])],
+    ]),
+    'summaries'=>[['key'=>'management_summary','title'=>'DAILY MANAGEMENT SUMMARY','fields'=>[
+        'achievement'=>'Major Achievement','major_design'=>'Major Project / Design Completed','issue'=>'Major Issue / Challenge','revision_feedback'=>'Revision / Feedback Received','support'=>'Support Required','pending'=>'Pending Designs','tomorrow_priority'=>"Tomorrow's Priority",
+    ]]],
 ]);
 
 return $profiles;
