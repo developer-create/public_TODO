@@ -8,6 +8,13 @@
         return is_array($task) && (trim((string) ($task['planned_work'] ?? '')) !== '' || trim((string) ($task['actual_work_done'] ?? '')) !== '');
     }));
     $autoTaskSectionKeys = ['ido_tasks', 'developer_tasks'];
+    $taskInputFields = [
+        'sr_no' => 'sr_no', 'project' => 'task_module', 'project_name' => 'task_module',
+        'task' => 'planned_work', 'task_name' => 'planned_work', 'planned' => 'planned_work',
+        'actual' => 'actual_work_done', 'actual_work_done' => 'actual_work_done',
+        'planned_work' => 'planned_work', 'status' => 'status', 'remark' => 'remarks', 'remarks' => 'remarks',
+        'time_spend' => 'time_spend', 'time_spent' => 'time_spend', 'completion_date' => 'completion_date',
+    ];
     $hasAutoTaskSection = collect($sections)->contains(static function ($section) use ($autoTaskSectionKeys) {
         return in_array(($section['key'] ?? ''), $autoTaskSectionKeys, true);
     });
@@ -70,7 +77,14 @@
             <div class="section-title">UPDATE FROM I-DO (Auto Fetch)</div>
             <table class="data"><thead><tr><th>S. No.</th><th>Project / Module</th><th>Task / Work</th><th>Status</th><th>Remark / Actual Work</th></tr></thead><tbody>
                 @forelse($autoTasks as $i => $task)
-                    <tr><td>{{ $i + 1 }}</td><td>{{ $task['task_module'] ?? '' }}</td><td>{{ $task['planned_work'] ?? $task['task_module'] ?? '' }}</td><td>{{ $task['status'] ?? '' }}</td><td>{{ trim((string) ($task['remarks'] ?? '')) !== '' ? $task['remarks'] : (trim((string) ($task['actual_work_done'] ?? '')) !== '' ? $task['actual_work_done'] : ($task['planned_work'] ?? '')) }}</td></tr>
+                    <tr>
+                        <td><input class="edit" name="detailed_tasks[{{ $i }}][sr_no]" value="{{ $i + 1 }}"><div class="view-value">{{ $i + 1 }}</div></td>
+                        <td><input class="edit" name="detailed_tasks[{{ $i }}][task_module]" value="{{ $task['task_module'] ?? '' }}"><div class="view-value">{{ $task['task_module'] ?? '' }}</div></td>
+                        <td><input class="edit" name="detailed_tasks[{{ $i }}][planned_work]" value="{{ $task['planned_work'] ?? $task['task_module'] ?? '' }}"><div class="view-value">{{ $task['planned_work'] ?? $task['task_module'] ?? '' }}</div></td>
+                        <td><input class="edit" name="detailed_tasks[{{ $i }}][status]" value="{{ $task['status'] ?? '' }}"><div class="view-value">{{ $task['status'] ?? '' }}</div></td>
+                        @php $remarkValue = trim((string) ($task['remarks'] ?? '')) !== '' ? $task['remarks'] : (trim((string) ($task['actual_work_done'] ?? '')) !== '' ? $task['actual_work_done'] : ($task['planned_work'] ?? '')); @endphp
+                        <td><input class="edit" name="detailed_tasks[{{ $i }}][remarks]" value="{{ $remarkValue }}"><div class="view-value">{{ $remarkValue }}</div></td>
+                    </tr>
                 @empty
                     <tr><td colspan="5">No tasks recorded for this date.</td></tr>
                 @endforelse
@@ -103,7 +117,7 @@
                                 ];
                                 $value = $taskValues[$field] ?? '';
                             @endphp
-                            <td><div class="view-value">{{ $value !== '' ? $value : ' ' }}</div></td>
+                            <td><input class="edit" name="detailed_tasks[{{ $i }}][{{ $taskInputFields[$field] ?? $field }}]" value="{{ $value }}"><div class="view-value">{{ $value !== '' ? $value : ' ' }}</div></td>
                         @endforeach</tr>
                     @endforeach
                     @else
