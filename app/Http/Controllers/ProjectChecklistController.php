@@ -5390,6 +5390,33 @@ class ProjectChecklistController extends Controller
 
             $emails = array_values(array_unique(array_filter($emails)));
 
+            if ($task && ! empty($emails)) {
+                $task->loadMissing('users');
+                $assignedTaskUserIds = $task->users->pluck('id')->map(function ($id) {
+                    return (int) $id;
+                })->all();
+                if (! empty($task->user_id)) {
+                    $assignedTaskUserIds[] = (int) $task->user_id;
+                }
+                $assignedTaskUserIds = array_unique($assignedTaskUserIds);
+
+                $recipientUsers = \App\User::whereIn('email', $emails)->get();
+                $filteredEmails = [];
+                foreach ($recipientUsers as $recipientUser) {
+                    $isAdminRecipient = $recipientUser->can('superadmin')
+                        || $recipientUser->hasRole('Admin#' . $project->business_id)
+                        || $recipientUser->roles()->where('name', 'like', 'Admin#%')->exists();
+
+                    if (! $isAdminRecipient && $recipientUser->can('project_checklist.view_my_assigned_tasks')) {
+                        if (! in_array((int) $recipientUser->id, $assignedTaskUserIds, true)) {
+                            continue;
+                        }
+                    }
+                    $filteredEmails[] = $recipientUser->email;
+                }
+                $emails = array_values(array_unique(array_filter($filteredEmails)));
+            }
+
             if (empty($emails)) {
                 return;
             }

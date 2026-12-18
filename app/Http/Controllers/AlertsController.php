@@ -85,6 +85,22 @@ class AlertsController extends Controller
         $updatedCount = 0;
         $totalCount = 0;
 
+        $isAdminAlertsUser = $user->can('superadmin')
+            || $user->hasRole('Admin#' . $businessId)
+            || $user->roles()->where('name', 'like', 'Admin#%')->exists();
+        $restrictAlertsToMyTasks = ! $isAdminAlertsUser && $user->can('project_checklist.view_my_assigned_tasks');
+        $myAssignedTaskIds = [];
+        if ($restrictAlertsToMyTasks) {
+            $uid = (int) $user->id;
+            $myAssignedTaskIds = ProjectTask::where('user_id', $uid)
+                ->orWhereHas('users', function ($uq) use ($uid) {
+                    $uq->where('users.id', $uid);
+                })
+                ->pluck('id')
+                ->flip()
+                ->all();
+        }
+
         foreach ($rawNotifications as $idx => $raw) {
             $parsed = $parsedList[$idx] ?? null;
             $data = is_array($raw->data) ? $raw->data : [];
@@ -97,6 +113,16 @@ class AlertsController extends Controller
 
             $link = (string) ($parsed['link'] ?? ($data['link'] ?? '#'));
             $link = preg_replace('#/project-checklist/(\d+)#', '/project-checklists/$1', $link);
+
+            if ($restrictAlertsToMyTasks) {
+                $alertTaskId = (int) ($data['project_task_id'] ?? 0);
+                if ($alertTaskId <= 0 && preg_match('#/project-tasks/(\d+)#', $link, $tm)) {
+                    $alertTaskId = (int) $tm[1];
+                }
+                if ($alertTaskId > 0 && ! isset($myAssignedTaskIds[$alertTaskId])) {
+                    continue;
+                }
+            }
 
             $createdAt = Carbon::parse($raw->created_at)->setTimezone($tz);
             $dateKey = $createdAt->toDateString();
