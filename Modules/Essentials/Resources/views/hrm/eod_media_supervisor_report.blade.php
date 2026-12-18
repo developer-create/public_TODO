@@ -162,15 +162,15 @@
                 <table class="meta-table edit-only">
                     <tr>
                         <td class="meta-label">Employee Name</td>
-                        <td class="meta-val"><input type="text" name="header[employee_name]" class="dwr-input" value="{{ $header['employee_name'] ?? '' }}"></td>
+                        <td class="meta-val"><input type="hidden" name="header[employee_name]" value="{{ $header['employee_name'] ?? '' }}">{{ $header['employee_name'] ?? '' }}</td>
                         <td class="meta-label">Date</td>
-                        <td class="meta-val"><input type="text" name="header[date]" class="dwr-input" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}"></td>
+                        <td class="meta-val"><input type="hidden" name="header[date]" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}">{{ $header['date'] ?? $date_obj->format('d-m-Y') }}</td>
                     </tr>
                     <tr>
                         <td class="meta-label">Designation</td>
-                        <td class="meta-val"><input type="text" name="header[designation]" class="dwr-input" value="{{ $header['designation'] ?? 'Media Supervisor' }}"></td>
+                        <td class="meta-val"><input type="hidden" name="header[designation]" value="{{ $header['designation'] ?? 'Media Supervisor' }}">{{ $header['designation'] ?? 'Media Supervisor' }}</td>
                         <td class="meta-label">Reporting Manager</td>
-                        <td class="meta-val"><input type="text" name="header[reporting_manager]" class="dwr-input" value="{{ $header['reporting_manager'] ?? '' }}"></td>
+                        <td class="meta-val"><input type="hidden" name="header[reporting_manager]" value="{{ $header['reporting_manager'] ?? '' }}">{{ $header['reporting_manager'] ?? '' }}</td>
                     </tr>
                 </table>
 

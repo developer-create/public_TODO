@@ -63,12 +63,12 @@
             @if(($namedProfile['meta_layout'] ?? '') === 'field_value')
                 <tr><th>Field</th><th>Details</th></tr>
                 @foreach($metaValues as $meta)
-                    <tr><th>{{ $meta['label'] }}</th><td><input class="edit" name="header[{{ $meta['key'] }}]" value="{{ $meta['value'] }}"><div class="view-value">{{ $meta['value'] !== '' ? $meta['value'] : '-' }}</div></td></tr>
+                    <tr><th>{{ $meta['label'] }}</th><td><input type="hidden" name="header[{{ $meta['key'] }}]" value="{{ $meta['value'] }}"><div class="locked-task-value">{{ $meta['value'] !== '' ? $meta['value'] : '-' }}</div></td></tr>
                 @endforeach
             @else
                 @foreach(array_chunk($metaValues, 2) as $metaRow)
                     <tr>@foreach($metaRow as $meta)
-                        <th>{{ $meta['label'] }}</th><td><input class="edit" name="header[{{ $meta['key'] }}]" value="{{ $meta['value'] }}"><div class="view-value">{{ $meta['value'] !== '' ? $meta['value'] : '-' }}</div></td>
+                        <th>{{ $meta['label'] }}</th><td><input type="hidden" name="header[{{ $meta['key'] }}]" value="{{ $meta['value'] }}"><div class="locked-task-value">{{ $meta['value'] !== '' ? $meta['value'] : '-' }}</div></td>
                     @endforeach</tr>
                 @endforeach
             @endif

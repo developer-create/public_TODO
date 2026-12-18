@@ -288,36 +288,36 @@
                     <td class="label-cell">Employee Name</td>
                     <td class="value-cell">
                         <span class="view-only">{{ $header['employee_name'] ?? '-' }}</span>
-                        <input type="text" name="header[employee_name]" class="dwr-input edit-only" value="{{ $header['employee_name'] ?? '' }}">
+                        <input type="hidden" name="header[employee_name]" value="{{ $header['employee_name'] ?? '' }}"><span class="edit-only">{{ $header['employee_name'] ?? '-' }}</span>
                     </td>
                     <td class="label-cell">Date</td>
                     <td class="value-cell">
                         <span class="view-only">{{ $header['date'] ?? $date_obj->format('d-m-Y') }}</span>
-                        <input type="text" name="header[date]" class="dwr-input edit-only" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}">
+                        <input type="hidden" name="header[date]" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}"><span class="edit-only">{{ $header['date'] ?? $date_obj->format('d-m-Y') }}</span>
                     </td>
                 </tr>
                 <tr>
                     <td class="label-cell">Designation</td>
                     <td class="value-cell">
                         <span class="view-only">{{ $header['designation'] ?? '-' }}</span>
-                        <input type="text" name="header[designation]" class="dwr-input edit-only" value="{{ $header['designation'] ?? '' }}">
+                        <input type="hidden" name="header[designation]" value="{{ $header['designation'] ?? '' }}"><span class="edit-only">{{ $header['designation'] ?? '-' }}</span>
                     </td>
                     <td class="label-cell">Project / Client</td>
                     <td class="value-cell">
                         <span class="view-only">{{ $header['project_client'] ?? '-' }}</span>
-                        <input type="text" name="header[project_client]" class="dwr-input edit-only" value="{{ $header['project_client'] ?? '' }}" placeholder="Enter project / client">
+                        <input type="hidden" name="header[project_client]" value="{{ $header['project_client'] ?? '' }}"><span class="edit-only">{{ $header['project_client'] ?? '-' }}</span>
                     </td>
                 </tr>
                 <tr>
                     <td class="label-cell">Reporting Manager</td>
                     <td class="value-cell">
                         <span class="view-only">{{ $header['reporting_manager'] ?? '-' }}</span>
-                        <input type="text" name="header[reporting_manager]" class="dwr-input edit-only" value="{{ $header['reporting_manager'] ?? '' }}">
+                        <input type="hidden" name="header[reporting_manager]" value="{{ $header['reporting_manager'] ?? '' }}"><span class="edit-only">{{ $header['reporting_manager'] ?? '-' }}</span>
                     </td>
                     <td class="label-cell">Work Mode</td>
                     <td class="value-cell">
                         <span class="view-only">{{ $header['work_mode'] ?? 'Office' }}</span>
-                        <input type="text" name="header[work_mode]" class="dwr-input edit-only" value="{{ $header['work_mode'] ?? 'Office' }}" placeholder="Office / WFH / Hybrid">
+                        <input type="hidden" name="header[work_mode]" value="{{ $header['work_mode'] ?? 'Office' }}"><span class="edit-only">{{ $header['work_mode'] ?? 'Office' }}</span>
                     </td>
                 </tr>
             </table>

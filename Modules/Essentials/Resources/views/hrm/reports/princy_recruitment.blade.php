@@ -71,8 +71,8 @@
     <main class="sheet">
         <h1>DAILY RECRUITMENT REPORT</h1>
         <table class="meta">
-            <tr><th>Report Date</th><td><input class="editable" name="header[date]" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}"></td><th>Filled By</th><td><input class="editable" name="header[employee_name]" value="{{ $header['employee_name'] ?? 'Princy Gupta' }}"></td></tr>
-            <tr><th>Hiring Manager</th><td><input class="editable" name="header[reporting_manager]" value="{{ $header['reporting_manager'] ?? 'Masiha Mustafa' }}"></td><th>Designation</th><td><input class="editable" name="header[designation]" value="{{ $header['designation'] ?? 'HR Executive' }}"></td></tr>
+            <tr><th>Report Date</th><td>{{ $header['date'] ?? $date_obj->format('d-m-Y') }}<input type="hidden" name="header[date]" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}"></td><th>Filled By</th><td>{{ $header['employee_name'] ?? 'Princy Gupta' }}<input type="hidden" name="header[employee_name]" value="{{ $header['employee_name'] ?? 'Princy Gupta' }}"></td></tr>
+            <tr><th>Hiring Manager</th><td>{{ $header['reporting_manager'] ?? 'Masiha Mustafa' }}<input type="hidden" name="header[reporting_manager]" value="{{ $header['reporting_manager'] ?? 'Masiha Mustafa' }}"></td><th>Designation</th><td>{{ $header['designation'] ?? 'HR Executive' }}<input type="hidden" name="header[designation]" value="{{ $header['designation'] ?? 'HR Executive' }}"></td></tr>
         </table>
 
         <h2>UPDATE FROM I-DO (Auto Fetch)</h2>
