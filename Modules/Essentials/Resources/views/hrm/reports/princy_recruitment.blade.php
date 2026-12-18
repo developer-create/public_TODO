@@ -78,7 +78,13 @@
         <h2>UPDATE FROM I-DO (Auto Fetch)</h2>
         <table><thead><tr><th>S. No.</th><th>Project</th><th>Task</th><th>Status</th><th>Remark</th></tr></thead><tbody>
             @foreach(($dwr['detailed_tasks'] ?? array_fill(0, 4, [])) as $i => $row)
-            <tr><td>{{ $i + 1 }}</td><td><input class="editable" name="detailed_tasks[{{ $i }}][task_module]" value="{{ $row['task_module'] ?? '' }}"></td><td><input class="editable" name="detailed_tasks[{{ $i }}][planned_work]" value="{{ $row['planned_work'] ?? '' }}"></td><td><input class="editable" name="detailed_tasks[{{ $i }}][status]" value="{{ $row['status'] ?? '' }}"></td><td><input class="editable" name="detailed_tasks[{{ $i }}][remarks]" value="{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}"></td></tr>
+            <tr>
+                <td>{{ $i + 1 }}<input type="hidden" name="detailed_tasks[{{ $i }}][sr_no]" value="{{ $i + 1 }}"></td>
+                <td>{{ $row['task_module'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][task_module]" value="{{ $row['task_module'] ?? '' }}"></td>
+                <td>{{ $row['planned_work'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][planned_work]" value="{{ $row['planned_work'] ?? '' }}"></td>
+                <td>{{ $row['status'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][status]" value="{{ $row['status'] ?? '' }}"></td>
+                <td><input class="editable" name="detailed_tasks[{{ $i }}][remarks]" value="{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}"></td>
+            </tr>
             @endforeach
         </tbody></table>
 
