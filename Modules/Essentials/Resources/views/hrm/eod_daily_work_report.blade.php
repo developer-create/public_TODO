@@ -383,13 +383,13 @@
                 <tbody id="tasks_body">
                     @foreach($edit_tasks as $idx => $row)
                         <tr>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][sr_no]" class="dwr-input" value="{{ $row['sr_no'] ?? ($idx + 1) }}"></td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][task_module]" class="dwr-input" value="{{ $row['task_module'] ?? '' }}"></td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][planned_work]" class="dwr-input" value="{{ $row['planned_work'] ?? '' }}"></td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][actual_work_done]" class="dwr-input" value="{{ $row['actual_work_done'] ?? '' }}"></td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][status]" class="dwr-input" value="{{ $row['status'] ?? '' }}" placeholder="Completed"></td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][time_spend]" class="dwr-input" value="{{ $row['time_spend'] ?? '' }}" placeholder="2 hrs"></td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][completion_date]" class="dwr-input" value="{{ $row['completion_date'] ?? '' }}" placeholder="DD-MM-YYYY"></td>
+                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][sr_no]" value="{{ $row['sr_no'] ?? ($idx + 1) }}">{{ $row['sr_no'] ?? ($idx + 1) }}</td>
+                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][task_module]" value="{{ $row['task_module'] ?? '' }}">{{ $row['task_module'] ?? '' }}</td>
+                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][planned_work]" value="{{ $row['planned_work'] ?? '' }}">{{ $row['planned_work'] ?? '' }}</td>
+                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][actual_work_done]" value="{{ $row['actual_work_done'] ?? '' }}">{{ $row['actual_work_done'] ?? '' }}</td>
+                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][status]" value="{{ $row['status'] ?? '' }}">{{ $row['status'] ?? '' }}</td>
+                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][time_spend]" value="{{ $row['time_spend'] ?? '' }}">{{ $row['time_spend'] ?? '' }}</td>
+                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][completion_date]" value="{{ $row['completion_date'] ?? '' }}">{{ $row['completion_date'] ?? '' }}</td>
                             <td><input type="text" name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" value="{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}"></td>
                             <td style="text-align:center;"><button type="button" class="btn-del-row" onclick="removeRow(this)">&times;</button></td>
                         </tr>
