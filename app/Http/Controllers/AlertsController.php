@@ -86,7 +86,7 @@ class AlertsController extends Controller
         $totalCount = 0;
 
         $isAdminAlertsUser = $user->can('superadmin')
-            || $user->hasRole('Admin#' . $businessId)
+            || $user->hasRole('Admin#' . $user->business_id)
             || $user->roles()->where('name', 'like', 'Admin#%')->exists();
         $restrictAlertsToMyTasks = ! $isAdminAlertsUser && $user->can('project_checklist.view_my_assigned_tasks');
         $myAssignedTaskIds = [];
