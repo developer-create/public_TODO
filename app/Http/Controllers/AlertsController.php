@@ -85,6 +85,30 @@ class AlertsController extends Controller
         $updatedCount = 0;
         $totalCount = 0;
 
+        $isAdminAlertsUser = $user->can('superadmin')
+            || $user->hasRole('Admin#' . $businessId)
+            || $user->roles()->where('name', 'like', 'Admin#%')->exists();
+        $restrictAlertsToMyTasks = ! $isAdminAlertsUser && $user->can('project_checklist.view_my_assigned_tasks');
+        $myAssignedTaskIds = [];
+        $myAssignedTaskNames = [];
+        if ($restrictAlertsToMyTasks) {
+            $uid = (int) $user->id;
+            $myTasks = ProjectTask::where('user_id', $uid)
+                ->orWhereHas('users', function ($uq) use ($uid) {
+                    $uq->where('users.id', $uid);
+                })
+                ->get(['id', 'task_name']);
+            $myAssignedTaskIds = $myTasks->pluck('id')->flip()->all();
+            $myAssignedTaskNames = $myTasks->pluck('task_name')
+                ->filter()
+                ->map(function ($n) {
+                    return mb_strtolower(trim((string) $n));
+                })
+                ->unique()
+                ->values()
+                ->all();
+        }
+
         foreach ($rawNotifications as $idx => $raw) {
             $parsed = $parsedList[$idx] ?? null;
             $data = is_array($raw->data) ? $raw->data : [];
@@ -97,6 +121,30 @@ class AlertsController extends Controller
 
             $link = (string) ($parsed['link'] ?? ($data['link'] ?? '#'));
             $link = preg_replace('#/project-checklist/(\d+)#', '/project-checklists/$1', $link);
+
+            if ($restrictAlertsToMyTasks) {
+                $alertTaskId = (int) ($data['project_task_id'] ?? 0);
+                if ($alertTaskId <= 0 && preg_match('#/project-tasks/(\d+)#', $link, $tm)) {
+                    $alertTaskId = (int) $tm[1];
+                }
+                if ($alertTaskId > 0) {
+                    if (! isset($myAssignedTaskIds[$alertTaskId])) {
+                        continue;
+                    }
+                } elseif (preg_match('#/project-checklists/\d+#', $link)) {
+                    $lowPlain = mb_strtolower($plainMsg);
+                    $matchesMyTask = false;
+                    foreach ($myAssignedTaskNames as $tName) {
+                        if ($tName !== '' && mb_strpos($lowPlain, $tName) !== false) {
+                            $matchesMyTask = true;
+                            break;
+                        }
+                    }
+                    if (! $matchesMyTask) {
+                        continue;
+                    }
+                }
+            }
 
             $createdAt = Carbon::parse($raw->created_at)->setTimezone($tz);
             $dateKey = $createdAt->toDateString();
