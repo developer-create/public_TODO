@@ -343,7 +343,7 @@ class EodPerformanceUtil
             $hasCommentsTable = Schema::hasTable('project_task_comments');
             $hasStatusLogsTable = Schema::hasTable('project_task_status_logs');
 
-            $relations = ['project'];
+            $relations = ['project', 'todo'];
             if ($hasCommentsTable) {
                 $relations['comments'] = function ($cq) {
                     $cq->orderBy('created_at')->orderBy('id');
@@ -387,7 +387,8 @@ class EodPerformanceUtil
         $detailed_tasks = [];
         $sr = 1;
         $cleanText = static function ($text): string {
-            $decoded = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $withBreaks = preg_replace('/<\s*(br\s*\/?|\/p|\/div|\/li)\s*>/i', "\n", (string) $text);
+            $decoded = html_entity_decode(strip_tags((string) $withBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             $decoded = str_replace("\xC2\xA0", ' ', $decoded);
             $lines = preg_split('/\r\n|\r|\n/', $decoded);
             $cleaned = array_values(array_filter(array_map(static function ($line) {
@@ -433,14 +434,23 @@ class EodPerformanceUtil
                 }
             }
 
-            // Populate Actual Work Done from task comments (preferring comments added on the report date,
-            // falling back to all comments on the task, then task remark, then task name).
+            // Populate Actual Work Done with:
+            // 1) Old linked To-Do description box data (if present)
+            // 2) New task comments added line by line (preferring comments on report date, else all comments on the task)
+            $actual_parts = [];
+
+            $todo_desc_text = ($pt->relationLoaded('todo') && $pt->todo && ! empty($pt->todo->description))
+                ? $cleanText($pt->todo->description)
+                : '';
+            if ($todo_desc_text !== '') {
+                $actual_parts[] = '• '.str_replace("\n", "\n  ", $todo_desc_text);
+            }
+
             $task_comments = $pt->relationLoaded('comments') ? $pt->comments : collect();
             $comments_on_date = $task_comments->filter(function ($c) use ($date_str) {
                 return ! empty($c->created_at) && Carbon::parse($c->created_at)->toDateString() === $date_str;
             });
 
-            $actual_work_done = '';
             $chosen_comments = collect();
             if ($comments_on_date->isNotEmpty()) {
                 $user_comments_on_date = $comments_on_date->where('user_id', $user_id);
@@ -451,30 +461,23 @@ class EodPerformanceUtil
             }
 
             if ($chosen_comments->isNotEmpty()) {
-                $comment_lines = $chosen_comments->map(function ($c) use ($cleanText) {
+                foreach ($chosen_comments as $c) {
                     $txt = $cleanText($c->comment ?? '');
-                    if ($txt === '') {
-                        return '';
+                    if ($txt !== '') {
+                        $actual_parts[] = '• '.str_replace("\n", "\n  ", $txt);
                     }
-
-                    return '• '.str_replace("\n", "\n  ", $txt);
-                })->filter(function ($txt) {
-                    return $txt !== '';
-                })->values()->all();
-                if (! empty($comment_lines)) {
-                    $actual_work_done = implode("\n", $comment_lines);
                 }
             }
 
             $task_remark_text = ! empty($pt->remark) ? $cleanText($pt->remark) : '';
+            $actual_work_done = ! empty($actual_parts)
+                ? implode("\n", $actual_parts)
+                : ($task_remark_text !== '' ? $task_remark_text : (string) $pt->task_name);
 
-            if ($actual_work_done === '' && $task_remark_text !== '') {
-                $actual_work_done = $task_remark_text;
-            }
-
-            if ($actual_work_done === '') {
-                $actual_work_done = (string) $pt->task_name;
-            }
+            // Do not duplicate old To-Do description data into the Remarks column
+            $report_remark = ($todo_desc_text !== '' && $task_remark_text !== '' && mb_strtolower($task_remark_text) === mb_strtolower($todo_desc_text))
+                ? ''
+                : $task_remark_text;
 
             $detailed_tasks[] = [
                 'sr_no' => $sr++,
@@ -486,7 +489,7 @@ class EodPerformanceUtil
                 'status' => $status_label,
                 'time_spend' => $time_spend,
                 'completion_date' => $completion_date,
-                'remarks' => $task_remark_text,
+                'remarks' => $report_remark,
             ];
         }
 

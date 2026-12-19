@@ -3080,7 +3080,15 @@
             });
         });
 
-        // Handle add task form submission
+        // Prevent accidental Enter-key submission inside Add Task modal inputs
+        $('#add_task_form').on('keydown', 'input:not([type="submit"]), select', function(e) {
+            if (e.key === 'Enter' || e.keyCode === 13) {
+                e.preventDefault();
+                return false;
+            }
+        });
+
+        // Handle add task form submission with confirmation
         $('#add_task_form').on('submit', function(e) {
             e.preventDefault();
             var form = $(this);
@@ -3093,80 +3101,101 @@
                 form.find('[name="task_name"]').focus();
                 return false;
             }
-            toggleTaskFormSaving('add', true);
-            var formData = new FormData(form[0]);
-            var cleanedTags = [];
-            $('#task_tag_names').find('option:selected').each(function () {
-                var value = ($(this).val() || '').trim();
-                if (value !== '') {
-                    cleanedTags.push(value);
+
+            var executeAddTask = function() {
+                if (form.data('submitting')) {
+                    return;
                 }
-            });
-            formData.delete('tag_names[]');
-            cleanedTags.forEach(function (tag) {
-                formData.append('tag_names[]', tag);
-            });
-            
-            var startDate = formatTaskDateTimeForServer($('#start_date').val());
-            var endDate = formatTaskDateTimeForServer($('#end_date').val());
-            if (startDate) {
-                formData.set('start_date', startDate);
-            }
-            if (endDate) {
-                formData.set('end_date', endDate);
-            }
+                toggleTaskFormSaving('add', true);
+                var formData = new FormData(form[0]);
+                var cleanedTags = [];
+                $('#task_tag_names').find('option:selected').each(function () {
+                    var value = ($(this).val() || '').trim();
+                    if (value !== '') {
+                        cleanedTags.push(value);
+                    }
+                });
+                formData.delete('tag_names[]');
+                cleanedTags.forEach(function (tag) {
+                    formData.append('tag_names[]', tag);
+                });
+                
+                var startDate = formatTaskDateTimeForServer($('#start_date').val());
+                var endDate = formatTaskDateTimeForServer($('#end_date').val());
+                if (startDate) {
+                    formData.set('start_date', startDate);
+                }
+                if (endDate) {
+                    formData.set('end_date', endDate);
+                }
 
-            appendReferenceLinksToFormData(
-                formData,
-                'template_graphics_reference_links[]',
-                collectReferenceLinksFromWrap($('#template_graphics_reference_links_wrap'))
-            );
-            appendReferenceLinksToFormData(
-                formData,
-                'template_content_reference_links[]',
-                collectReferenceLinksFromWrap($('#template_content_reference_links_wrap'))
-            );
+                appendReferenceLinksToFormData(
+                    formData,
+                    'template_graphics_reference_links[]',
+                    collectReferenceLinksFromWrap($('#template_graphics_reference_links_wrap'))
+                );
+                appendReferenceLinksToFormData(
+                    formData,
+                    'template_content_reference_links[]',
+                    collectReferenceLinksFromWrap($('#template_content_reference_links_wrap'))
+                );
 
-            $.ajax({
-                url: form.attr('action'),
-                method: 'POST',
-                dataType: 'json',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function(response) {
-                    if (response && response.success) {
-                        toastr.success(response.msg);
-                        $('#addTaskModal').modal('hide');
-                        form[0].reset();
-                        // Reset select2
-                        $('#addTaskModal #task_user_ids, #addTaskModal #task_tag_names').val(null).trigger('change');
-                        destroyAddTaskModalSelects();
-                        $('#task_template_wrapper').hide();
-                        $('#task_template').val('');
-                        $('#task_video_template_fields, #task_graphics_template_fields, #task_content_template_fields, #task_sharing_template_fields, #task_template_common_fields').hide();
-                        $('#task_video_template_fields, #task_graphics_template_fields, #task_content_template_fields, #task_sharing_template_fields, #task_template_common_fields').find('input, textarea').val('');
-                        populateReferenceLinksWrap($('#template_graphics_reference_links_wrap'), 'template_graphics_reference_links[]', ['']);
-                        populateReferenceLinksWrap($('#template_content_reference_links_wrap'), 'template_content_reference_links[]', ['']);
-                        // Reload task table
-                        if (window.project_tasks_table) {
-                            window.project_tasks_table.ajax.reload(null, false);
+                $.ajax({
+                    url: form.attr('action'),
+                    method: 'POST',
+                    dataType: 'json',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    success: function(response) {
+                        if (response && response.success) {
+                            toastr.success(response.msg);
+                            $('#addTaskModal').modal('hide');
+                            form[0].reset();
+                            // Reset select2
+                            $('#addTaskModal #task_user_ids, #addTaskModal #task_tag_names').val(null).trigger('change');
+                            destroyAddTaskModalSelects();
+                            $('#task_template_wrapper').hide();
+                            $('#task_template').val('');
+                            $('#task_video_template_fields, #task_graphics_template_fields, #task_content_template_fields, #task_sharing_template_fields, #task_template_common_fields').hide();
+                            $('#task_video_template_fields, #task_graphics_template_fields, #task_content_template_fields, #task_sharing_template_fields, #task_template_common_fields').find('input, textarea').val('');
+                            populateReferenceLinksWrap($('#template_graphics_reference_links_wrap'), 'template_graphics_reference_links[]', ['']);
+                            populateReferenceLinksWrap($('#template_content_reference_links_wrap'), 'template_content_reference_links[]', ['']);
+                            // Reload task table
+                            if (window.project_tasks_table) {
+                                window.project_tasks_table.ajax.reload(null, false);
+                            }
+                        } else {
+                            toastr.error(safeErrorMessage(response));
                         }
-                    } else {
-                        toastr.error(safeErrorMessage(response));
+                    },
+                    error: function(xhr) {
+                        var errorMsg = 'Something went wrong. Please try again.';
+                        if (xhr.responseJSON && xhr.responseJSON.msg) {
+                            errorMsg = xhr.responseJSON.msg;
+                        }
+                        toastr.error(errorMsg);
+                    },
+                    complete: function() {
+                        toggleTaskFormSaving('add', false);
                     }
-                },
-                error: function(xhr) {
-                    var errorMsg = 'Something went wrong. Please try again.';
-                    if (xhr.responseJSON && xhr.responseJSON.msg) {
-                        errorMsg = xhr.responseJSON.msg;
+                });
+            };
+
+            if (typeof swal === 'function') {
+                swal({
+                    title: '@lang("Are you sure?")',
+                    text: '@lang("Do you want to add this task?") "' + taskName + '"',
+                    icon: 'info',
+                    buttons: ['@lang("messages.cancel")', '@lang("Yes, Save Task")'],
+                }).then(function(confirmed) {
+                    if (confirmed) {
+                        executeAddTask();
                     }
-                    toastr.error(errorMsg);
-                },
-                complete: function() {
-                    toggleTaskFormSaving('add', false);
-                }
-            });
+                });
+            } else if (window.confirm('@lang("Do you want to add this task?") "' + taskName + '"')) {
+                executeAddTask();
+            }
         });
 
         $(document).on('focus', '.task-workflow-status', function() {
