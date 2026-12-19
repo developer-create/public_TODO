@@ -121,55 +121,6 @@ class LoginController extends Controller
                 );
         }
 
-        $geofence = config('constants.office_login_geofence', []);
-        $isAdmin = $user->hasRole('Admin#' . $user->business_id)
-            || $user->roles()->where('name', 'like', 'Admin#%')->exists()
-            || $user->can('superadmin');
-        if (! $isAdmin && ! empty($geofence['enabled']) && strcasecmp(trim((string) ($user->employment_type ?? '')), 'Office') === 0) {
-            $rawLat = $request->input('login_lat');
-            $rawLng = $request->input('login_lng');
-
-            if ($rawLat === null || $rawLat === '' || $rawLng === null || $rawLng === '' || ! is_numeric($rawLat) || ! is_numeric($rawLng)) {
-                \Auth::logout();
-
-                return redirect('/login')
-                    ->withInput($request->only('username', 'remember'))
-                    ->with('status', [
-                        'success' => 0,
-                        'msg' => 'Office users ke liye browser location allow karna zaroori hai. Kripya location permission allow karke dobara login karein.',
-                    ]);
-            }
-
-            $userLat = (float) $rawLat;
-            $userLng = (float) $rawLng;
-            if ($userLat < -90 || $userLat > 90 || $userLng < -180 || $userLng > 180) {
-                \Auth::logout();
-
-                return redirect('/login')
-                    ->withInput($request->only('username', 'remember'))
-                    ->with('status', [
-                        'success' => 0,
-                        'msg' => 'Invalid location coordinates received. Kripya dobara login karein.',
-                    ]);
-            }
-
-            $officeLat = (float) ($geofence['latitude'] ?? 23.236469462216103);
-            $officeLng = (float) ($geofence['longitude'] ?? 77.39881327088608);
-            $maxRadius = (float) ($geofence['radius_meters'] ?? 300);
-            $distanceMeters = $this->calculateDistanceMeters($userLat, $userLng, $officeLat, $officeLng);
-
-            if ($distanceMeters > $maxRadius) {
-                \Auth::logout();
-
-                return redirect('/login')
-                    ->withInput($request->only('username', 'remember'))
-                    ->with('status', [
-                        'success' => 0,
-                        'msg' => 'Aap office location ke ' . (int) round($maxRadius) . 'm range se bahar hain (Current distance: ' . (int) round($distanceMeters) . 'm). Office users sirf office range se hi login kar sakte hain.',
-                    ]);
-            }
-        }
-
         if (! empty($user->dob)) {
             try {
                 $tz = optional($user->business)->time_zone ?: config('app.timezone');

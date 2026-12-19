@@ -421,7 +421,18 @@ class ProjectChecklistController extends Controller
         $tasksQuery = ProjectTask::whereHas('project', function ($q) use ($business_id) {
             $q->where('business_id', $business_id);
         });
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
+        $is_admin_dashboard_user = $currentUser->can('superadmin')
+            || $currentUser->hasRole('Admin#' . $business_id)
+            || $currentUser->roles()->where('name', 'like', 'Admin#%')->exists();
+
+        if (! $is_admin_dashboard_user && $currentUser->can('project_checklist.view_my_assigned_tasks')) {
+            $tasksQuery->where(function ($q) use ($current_user_id) {
+                $q->where('project_tasks.user_id', $current_user_id)
+                    ->orWhereHas('users', function ($uq) use ($current_user_id) {
+                        $uq->where('users.id', $current_user_id);
+                    });
+            });
+        } elseif (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
             $tasksQuery->whereHas('project', function ($q) use ($current_user_id) {
                 $q->whereUserIsAssignedOrObserver($current_user_id);
             });
@@ -1338,6 +1349,21 @@ class ProjectChecklistController extends Controller
                 });
             }
             
+            // Restrict to only tasks assigned to the current user if role has 'project_checklist.view_my_assigned_tasks'
+            $is_admin_user = $current_user->can('superadmin')
+                || $current_user->hasRole('Admin#' . $business_id)
+                || $current_user->roles()->where('name', 'like', 'Admin#%')->exists();
+
+            if (! $is_admin_user && $current_user->can('project_checklist.view_my_assigned_tasks')) {
+                $uid = (int) $current_user->id;
+                $tasks->where(function ($q) use ($uid) {
+                    $q->where('project_tasks.user_id', $uid)
+                        ->orWhereHas('users', function ($uq) use ($uid) {
+                            $uq->where('users.id', $uid);
+                        });
+                });
+            }
+
             // Location-based filtering for tasks for subadmins
             if ($user_role_id == 14 && ! $current_user->can('access_all_locations')) {
                 $permitted_locations = $current_user->permitted_locations($business_id);
@@ -2933,7 +2959,7 @@ class ProjectChecklistController extends Controller
             $task->refresh();
 
             // Handle tags through centralized resolver (ensures unique colors for new tags).
-            if ($request->has('tag_names')) {
+            if ($request->has('tag_names') || $request->boolean('tag_names_present')) {
                 $business_id = (int) $request->session()->get('user.business_id');
                 $tag_ids = $this->resolveOrCreateProjectTagIds($business_id, (array) $request->input('tag_names', []));
                 $task->tags()->sync($tag_ids);
@@ -3073,6 +3099,20 @@ class ProjectChecklistController extends Controller
         $overdue_only = (int) request()->input('overdue', 0) === 1;
         $team_only = (int) request()->input('team_only', 0) === 1;
         $current_user_id = (int) auth()->id();
+        $current_auth_user = auth()->user();
+        $is_admin_tasks_user = $current_auth_user->can('superadmin')
+            || $current_auth_user->hasRole('Admin#' . $business_id)
+            || $current_auth_user->roles()->where('name', 'like', 'Admin#%')->exists();
+
+        if (! $is_admin_tasks_user && $current_auth_user->can('project_checklist.view_my_assigned_tasks')) {
+            $tasksQuery->where(function ($q) use ($current_user_id) {
+                $q->where('project_tasks.user_id', $current_user_id)
+                    ->orWhereHas('users', function ($uq) use ($current_user_id) {
+                        $uq->where('users.id', $current_user_id);
+                    });
+            });
+        }
+
         if ($project_filter_id > 0) {
             $tasksQuery->where('project_checklist_id', $project_filter_id);
         }
@@ -5349,6 +5389,33 @@ class ProjectChecklistController extends Controller
             }
 
             $emails = array_values(array_unique(array_filter($emails)));
+
+            if ($task && ! empty($emails)) {
+                $task->loadMissing('users');
+                $assignedTaskUserIds = $task->users->pluck('id')->map(function ($id) {
+                    return (int) $id;
+                })->all();
+                if (! empty($task->user_id)) {
+                    $assignedTaskUserIds[] = (int) $task->user_id;
+                }
+                $assignedTaskUserIds = array_unique($assignedTaskUserIds);
+
+                $recipientUsers = \App\User::whereIn('email', $emails)->get();
+                $filteredEmails = [];
+                foreach ($recipientUsers as $recipientUser) {
+                    $isAdminRecipient = $recipientUser->can('superadmin')
+                        || $recipientUser->hasRole('Admin#' . $project->business_id)
+                        || $recipientUser->roles()->where('name', 'like', 'Admin#%')->exists();
+
+                    if (! $isAdminRecipient && $recipientUser->can('project_checklist.view_my_assigned_tasks')) {
+                        if (! in_array((int) $recipientUser->id, $assignedTaskUserIds, true)) {
+                            continue;
+                        }
+                    }
+                    $filteredEmails[] = $recipientUser->email;
+                }
+                $emails = array_values(array_unique(array_filter($filteredEmails)));
+            }
 
             if (empty($emails)) {
                 return;

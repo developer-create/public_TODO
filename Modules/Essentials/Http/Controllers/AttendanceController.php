@@ -936,6 +936,58 @@ class AttendanceController extends Controller
             $type = $request->input('type');
 
             if ($type == 'clock_in') {
+                $user = auth()->user();
+                $geofence = config('constants.office_login_geofence', []);
+                $isAdmin = $user->hasRole('Admin#' . $business_id)
+                    || $user->roles()->where('name', 'like', 'Admin#%')->exists()
+                    || $user->can('superadmin');
+
+                if (! $is_user_exempt_location && ! $isAdmin && ! empty($geofence['enabled']) && strcasecmp(trim((string) ($user->employment_type ?? '')), 'Office') === 0) {
+                    $rawLocation = trim((string) $request->input('clock_in_out_location', ''));
+                    $parts = array_map('trim', explode(',', $rawLocation));
+                    $rawLat = $parts[0] ?? null;
+                    $rawLng = $parts[1] ?? null;
+
+                    if ($rawLat === null || $rawLat === '' || $rawLng === null || $rawLng === '' || ! is_numeric($rawLat) || ! is_numeric($rawLng)) {
+                        return [
+                            'success' => false,
+                            'msg' => 'Office users ke liye browser location allow karna zaroori hai. Kripya location permission allow karke dobara check-in karein.',
+                        ];
+                    }
+
+                    $userLat = (float) $rawLat;
+                    $userLng = (float) $rawLng;
+                    if ($userLat < -90 || $userLat > 90 || $userLng < -180 || $userLng > 180) {
+                        return [
+                            'success' => false,
+                            'msg' => 'Invalid location coordinates received. Kripya dobara check-in karein.',
+                        ];
+                    }
+
+                    $officeLat = (float) ($geofence['latitude'] ?? 23.236469462216103);
+                    $officeLng = (float) ($geofence['longitude'] ?? 77.39881327088608);
+                    $maxRadius = (float) ($geofence['radius_meters'] ?? 300);
+
+                    $earthRadius = 6371000;
+                    $latFrom = deg2rad($userLat);
+                    $lonFrom = deg2rad($userLng);
+                    $latTo = deg2rad($officeLat);
+                    $lonTo = deg2rad($officeLng);
+                    $latDelta = $latTo - $latFrom;
+                    $lonDelta = $lonTo - $lonFrom;
+                    $a = sin($latDelta / 2) * sin($latDelta / 2)
+                        + cos($latFrom) * cos($latTo) * sin($lonDelta / 2) * sin($lonDelta / 2);
+                    $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+                    $distanceMeters = $earthRadius * $c;
+
+                    if ($distanceMeters > $maxRadius) {
+                        return [
+                            'success' => false,
+                            'msg' => 'Aap office location ke ' . (int) round($maxRadius) . 'm range se bahar hain (Current distance: ' . (int) round($distanceMeters) . 'm). Office users sirf office range se hi check-in kar sakte hain.',
+                        ];
+                    }
+                }
+
                 $data = [
                     'business_id' => $business_id,
                     'user_id' => auth()->user()->id,

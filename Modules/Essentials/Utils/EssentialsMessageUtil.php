@@ -323,7 +323,7 @@ class EssentialsMessageUtil
                 'is_mine' => $is_mine,
                 'is_read' => $is_read,
                 'created_at' => $message->created_at->format('Y-m-d H:i:s'),
-                'time_label' => $message->created_at->format('h:i A'),
+                'time_label' => $message->created_at->format('d M Y, h:i A'),
                 'media' => $message->media->map(function ($media) {
                     return self::formatChatMedia($media);
                 })->values()->all(),
