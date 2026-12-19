@@ -808,7 +808,7 @@ class DataController extends Controller
                     'title' => $pt->task_name,
                     'start' => $pt->start_date,
                     'end' => $pt->end_date,
-                    'url' => url('/project-tasks/' . $pt->id),
+                    'url' => route('project-tasks.view', [$pt->id]),
                     'backgroundColor' => '#33006F',
                     'borderColor' => '#33006F',
                     'event_type' => 'todo',

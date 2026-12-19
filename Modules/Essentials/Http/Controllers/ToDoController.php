@@ -318,7 +318,7 @@ class ToDoController extends Controller
                             </button>
                             <ul class="dropdown-menu dropdown-menu-right" role="menu">';
 
-                        $html .= '<li><a href="'.url('/project-tasks/' . $row->id).'" ><i class="fa fa-eye"></i> '.__('messages.view').'</a></li>';
+                        $html .= '<li><a href="'.route('project-tasks.view', [$row->id]).'" ><i class="fa fa-eye"></i> '.__('messages.view').'</a></li>';
 
                         $html .= '<li><a href="#" class="change_status" data-status="'.$mappedStatus.'" data-task_id="'.$row->id.'"><i class="fas fa-check-circle"></i> '.__('essentials::lang.change_status').'</a></li>';
 
@@ -348,7 +348,7 @@ class ToDoController extends Controller
                     return ($row->project && $row->project->createdBy) ? $row->project->createdBy->user_full_name : '-';
                 })
                 ->addColumn('view_url', function ($row) {
-                    return url('/project-tasks/' . $row->id);
+                    return route('project-tasks.view', [$row->id]);
                 })
                 ->addColumn('department', function ($row) {
                     $assigned = $row->users->isNotEmpty() ? $row->users : ($row->assignedUser ? collect([$row->assignedUser]) : collect());
@@ -742,7 +742,7 @@ class ToDoController extends Controller
         })->find($id);
 
         if ($projectTask) {
-            return redirect()->to(url('/project-tasks/' . $projectTask->id));
+            return redirect()->route('project-tasks.view', [$projectTask->id]);
         }
 
         $is_todo_location_manager = $this->isTodoLocationManager($business_id);
@@ -1910,7 +1910,7 @@ class ToDoController extends Controller
                     'end' => $endDateVal,
                     'allDay' => true,
                     'color' => $color,
-                    'url' => url('/project-tasks/' . $pt->id),
+                    'url' => route('project-tasks.view', [$pt->id]),
                     'extendedProps' => [
                         'description' => $pt->remark,
                         'priority' => $pt->priority,
