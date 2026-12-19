@@ -4,7 +4,7 @@
 $ido = [
     'key' => 'ido_tasks',
     'title' => 'UPDATE FROM I-DO (Auto Fetch)',
-    'columns' => ['sr_no' => 'S. No.', 'project' => 'Project', 'task' => 'Task', 'status' => 'Status', 'remark' => 'Remark'],
+    'columns' => ['sr_no' => 'S. No.', 'project' => 'Project', 'task' => 'Task', 'actual' => 'Actual Work Done', 'status' => 'Status', 'remark' => 'Remark'],
     'rows' => array_fill(0, 4, []),
 ];
 $management = [
@@ -236,7 +236,7 @@ $fanPageProfile = [
     'company'=>'','designation'=>'Fan Page Sharing Team','meta_layout'=>'field_value',
     'meta_fields'=>[['Employee Name','employee_name',''],['Reporting Date','date',''],['Department / Team','department','Fan Page Sharing Team']],
     'tables'=>[
-        ['key'=>'ido_tasks','title'=>'UPDATE FROM I-DO (Auto Fetch)','columns'=>['sr_no'=>'S. No.','project'=>'Project','task'=>'Task','status'=>'Status','remark'=>'Remark'],'rows'=>array_map(static function($i){return ['sr_no'=>(string)$i];},range(1,4))],
+        ['key'=>'ido_tasks','title'=>'UPDATE FROM I-DO (Auto Fetch)','columns'=>['sr_no'=>'S. No.','project'=>'Project','task'=>'Task','actual'=>'Actual Work Done','status'=>'Status','remark'=>'Remark'],'rows'=>array_map(static function($i){return ['sr_no'=>(string)$i];},range(1,4))],
         ['key'=>'sharing_summary','title'=>'2. Daily Sharing & Posting Summary','columns'=>['activity'=>'Platform / Activity','target'=>'Target','completed'=>'Completed','pending'=>'Pending','remarks'=>'Remarks'],'rows'=>[
             ['activity'=>'Baaz Ki Nazar'],['activity'=>'US Fan Pages Sharing'],['activity'=>'WhatsApp Sharing'],['activity'=>'Other assigned pages / platforms'],['activity'=>'Total'],
         ]],

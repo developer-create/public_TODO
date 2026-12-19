@@ -1046,8 +1046,13 @@ $(document).ready(function() {
         e.preventDefault();
         var form = $(this);
         var btn = $('#task_view_comment_submit');
+        if (btn.prop('disabled') || btn.data('submitting')) {
+            return;
+        }
         var fd = new FormData(form[0]);
-        btn.prop('disabled', true);
+        var origHtml = btn.data('orig-html') || btn.html();
+        btn.data('orig-html', origHtml);
+        btn.data('submitting', true).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> @lang("Saving...")');
         $.ajax({
             url: '{{ url("project-tasks") }}/{{ $task->id }}/comments',
             method: 'POST',
@@ -1064,6 +1069,7 @@ $(document).ready(function() {
                     if (typeof toastr !== 'undefined') {
                         toastr.error(response.msg || '{{ __("messages.something_went_wrong") }}');
                     }
+                    btn.data('submitting', false).prop('disabled', false).html(origHtml);
                 }
             },
             error: function(xhr) {
@@ -1074,9 +1080,7 @@ $(document).ready(function() {
                 if (typeof toastr !== 'undefined') {
                     toastr.error(msg);
                 }
-            },
-            complete: function() {
-                btn.prop('disabled', false);
+                btn.data('submitting', false).prop('disabled', false).html(origHtml);
             }
         });
     });

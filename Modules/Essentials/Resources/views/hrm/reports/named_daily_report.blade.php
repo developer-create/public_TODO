@@ -76,18 +76,25 @@
 
         @if(!$hasAutoTaskSection)
             <div class="section-title">UPDATE FROM I-DO (Auto Fetch)</div>
-            <table class="data"><thead><tr><th>S. No.</th><th>Project / Module</th><th>Task / Work</th><th>Status</th><th>Remark / Actual Work</th></tr></thead><tbody>
+            <table class="data"><thead><tr><th>S. No.</th><th>Project / Module</th><th>Task / Work</th><th>Actual Work Done</th><th>Status</th><th>Remark</th></tr></thead><tbody>
                 @forelse($autoTasks as $i => $task)
                     <tr>
-                        <td><input type="hidden" name="detailed_tasks[{{ $i }}][sr_no]" value="{{ $i + 1 }}"><div class="locked-task-value">{{ $i + 1 }}</div></td>
+                        <td>
+                            <input type="hidden" name="detailed_tasks[{{ $i }}][sr_no]" value="{{ $i + 1 }}">
+                            <input type="hidden" name="detailed_tasks[{{ $i }}][project_task_id]" value="{{ $task['project_task_id'] ?? '' }}">
+                            <input type="hidden" name="detailed_tasks[{{ $i }}][kpi_log_id]" value="{{ $task['kpi_log_id'] ?? '' }}">
+                            <input type="hidden" name="detailed_tasks[{{ $i }}][source]" value="{{ $task['source'] ?? '' }}">
+                            <div class="locked-task-value">{{ $i + 1 }}</div>
+                        </td>
                         <td><input type="hidden" name="detailed_tasks[{{ $i }}][task_module]" value="{{ $task['task_module'] ?? '' }}"><div class="locked-task-value">{{ $task['task_module'] ?? '' }}</div></td>
                         <td><input type="hidden" name="detailed_tasks[{{ $i }}][planned_work]" value="{{ $task['planned_work'] ?? $task['task_module'] ?? '' }}"><div class="locked-task-value">{{ $task['planned_work'] ?? $task['task_module'] ?? '' }}</div></td>
+                        <td><input type="hidden" name="detailed_tasks[{{ $i }}][actual_work_done]" value="{{ $task['actual_work_done'] ?? '' }}"><div class="locked-task-value">{{ $task['actual_work_done'] ?? '' }}</div></td>
                         <td><input type="hidden" name="detailed_tasks[{{ $i }}][status]" value="{{ $task['status'] ?? '' }}"><div class="locked-task-value">{{ $task['status'] ?? '' }}</div></td>
-                        @php $remarkValue = $taskRemarksManual ? (string) ($task['remarks'] ?? '') : ''; @endphp
-                        <td><input class="edit" name="detailed_tasks[{{ $i }}][remarks]" value="{{ $remarkValue }}"><div class="view-value">{{ $remarkValue }}</div></td>
+                        @php $remarkValue = (string) ($task['remarks'] ?? ''); @endphp
+                        <td><textarea class="edit" name="detailed_tasks[{{ $i }}][remarks]">{{ $remarkValue }}</textarea><div class="view-value">{{ $remarkValue }}</div></td>
                     </tr>
                 @empty
-                    <tr><td colspan="5">No tasks recorded for this date.</td></tr>
+                    <tr><td colspan="6">No tasks recorded for this date.</td></tr>
                 @endforelse
             </tbody></table>
         @endif
@@ -109,19 +116,20 @@
                                     'planned' => $task['planned_work'] ?? '',
                                     'actual' => $task['actual_work_done'] ?? '',
                                     'status' => $task['status'] ?? '',
-                                    'remark' => $taskRemarksManual ? (string) ($task['remarks'] ?? '') : '',
-                                    'remarks' => $taskRemarksManual ? (string) ($task['remarks'] ?? '') : '',
+                                    'remark' => (string) ($task['remarks'] ?? ''),
+                                    'remarks' => (string) ($task['remarks'] ?? ''),
                                     'actual_work_done' => $task['actual_work_done'] ?? '',
                                     'planned_work' => $task['planned_work'] ?? '',
                                     'time_spend' => $task['time_spend'] ?? '',
                                     'time_spent' => $task['time_spend'] ?? '',
+                                    'completion_date' => $task['completion_date'] ?? '',
                                 ];
                                 $value = $taskValues[$field] ?? '';
                             @endphp
                             @if(in_array($field, ['remark', 'remarks'], true))
-                                <td><input class="edit" name="detailed_tasks[{{ $i }}][{{ $taskInputFields[$field] ?? $field }}]" value="{{ $value }}"><div class="view-value">{{ $value !== '' ? $value : ' ' }}</div></td>
+                                <td><textarea class="edit" name="detailed_tasks[{{ $i }}][{{ $taskInputFields[$field] ?? $field }}]">{{ $value }}</textarea><div class="view-value">{{ $value !== '' ? $value : ' ' }}</div></td>
                             @else
-                                <td><input type="hidden" name="detailed_tasks[{{ $i }}][{{ $taskInputFields[$field] ?? $field }}]" value="{{ $value }}"><div class="locked-task-value">{{ $value !== '' ? $value : ' ' }}</div></td>
+                                <td>@if($loop->first)<input type="hidden" name="detailed_tasks[{{ $i }}][project_task_id]" value="{{ $task['project_task_id'] ?? '' }}"><input type="hidden" name="detailed_tasks[{{ $i }}][kpi_log_id]" value="{{ $task['kpi_log_id'] ?? '' }}"><input type="hidden" name="detailed_tasks[{{ $i }}][source]" value="{{ $task['source'] ?? '' }}">@endif<input type="hidden" name="detailed_tasks[{{ $i }}][{{ $taskInputFields[$field] ?? $field }}]" value="{{ $value }}"><div class="locked-task-value">{{ $value !== '' ? $value : ' ' }}</div></td>
                             @endif
                         @endforeach</tr>
                     @endforeach

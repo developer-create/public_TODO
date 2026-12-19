@@ -76,16 +76,25 @@
         </table>
 
         <h2>UPDATE FROM I-DO (Auto Fetch)</h2>
-        <table><thead><tr><th>S. No.</th><th>Project</th><th>Task</th><th>Status</th><th>Remark</th></tr></thead><tbody>
-            @foreach(($dwr['detailed_tasks'] ?? array_fill(0, 4, [])) as $i => $row)
+        <table><thead><tr><th>S. No.</th><th>Project</th><th>Task</th><th>Actual Work Done</th><th>Status</th><th>Remark</th></tr></thead><tbody>
+            @forelse(($dwr['detailed_tasks'] ?? []) as $i => $row)
             <tr>
-                <td>{{ $i + 1 }}<input type="hidden" name="detailed_tasks[{{ $i }}][sr_no]" value="{{ $i + 1 }}"></td>
+                <td>
+                    {{ $i + 1 }}
+                    <input type="hidden" name="detailed_tasks[{{ $i }}][sr_no]" value="{{ $i + 1 }}">
+                    <input type="hidden" name="detailed_tasks[{{ $i }}][project_task_id]" value="{{ $row['project_task_id'] ?? '' }}">
+                    <input type="hidden" name="detailed_tasks[{{ $i }}][kpi_log_id]" value="{{ $row['kpi_log_id'] ?? '' }}">
+                    <input type="hidden" name="detailed_tasks[{{ $i }}][source]" value="{{ $row['source'] ?? '' }}">
+                </td>
                 <td>{{ $row['task_module'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][task_module]" value="{{ $row['task_module'] ?? '' }}"></td>
                 <td>{{ $row['planned_work'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][planned_work]" value="{{ $row['planned_work'] ?? '' }}"></td>
+                <td><div style="white-space:pre-wrap;">{{ $row['actual_work_done'] ?? '' }}</div><input type="hidden" name="detailed_tasks[{{ $i }}][actual_work_done]" value="{{ $row['actual_work_done'] ?? '' }}"></td>
                 <td>{{ $row['status'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][status]" value="{{ $row['status'] ?? '' }}"></td>
-                <td><input class="editable" name="detailed_tasks[{{ $i }}][remarks]" value="{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}"></td>
+                <td><textarea class="editable" name="detailed_tasks[{{ $i }}][remarks]">{{ $row['remarks'] ?? '' }}</textarea></td>
             </tr>
-            @endforeach
+            @empty
+            <tr><td colspan="6">No tasks recorded for this date.</td></tr>
+            @endforelse
         </tbody></table>
 
         <h2>1. DAILY RECRUITMENT SUMMARY</h2>

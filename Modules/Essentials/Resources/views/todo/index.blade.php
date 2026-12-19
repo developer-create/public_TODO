@@ -430,12 +430,12 @@
 				<a href="{{action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'calendar'])}}" class="btn btn-info btn-sm">
 					<i class="fas fa-calendar-alt"></i> Calendar View
 				</a>
-				@can('essentials.add_todos')
+				{{-- @can('essentials.add_todos')
 				<button class="btn btn-primary btn-modal" data-href="{{action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'create'])}}" 
 				data-container="#task_modal">
 					<i class="fa fa-plus"></i> @lang( 'messages.add' )
 				</button>
-				@endcan
+				@endcan --}}
 			</div>
 		@endslot
 		<style>

@@ -6,13 +6,13 @@ use App\Category;
 use App\ProjectTask;
 use App\ProjectTaskTicket;
 use App\User;
+use App\Utils\ProjectTaskStatusTimingUtil;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Modules\Essentials\Entities\EssentialsAttendance;
 use Modules\Essentials\Entities\EssentialsDesignationKra;
 use Modules\Essentials\Entities\EssentialsEodReport;
 use Modules\Essentials\Entities\EssentialsKpiDailyLog;
-use Modules\Essentials\Entities\ToDo;
 
 class EodPerformanceUtil
 {
@@ -94,23 +94,28 @@ class EodPerformanceUtil
 
         $tasks_completed_count = 0;
         if (class_exists(ProjectTask::class)) {
-            $tasks_completed_count = ProjectTask::whereHas('users', function ($q) use ($user_id) {
-                    $q->where('user_id', $user_id);
+            $hasTaskStatusText = Schema::hasColumn('project_tasks', 'task_status_text');
+            $tasks_completed_count = ProjectTask::whereHas('project', function ($pq) use ($business_id) {
+                    $pq->where('business_id', $business_id);
                 })
-                ->whereIn('status', [1, '1', 'completed', 'Completed'])
-                ->whereDate('updated_at', $date_str)
+                ->where(function ($q) use ($user_id) {
+                    $q->where('user_id', $user_id)
+                        ->orWhereHas('users', function ($uq) use ($user_id) {
+                            $uq->where('users.id', $user_id);
+                        });
+                })
+                ->where(function ($q) use ($hasTaskStatusText) {
+                    $q->whereIn('status', [1, '1', 'completed', 'Completed']);
+                    if ($hasTaskStatusText) {
+                        $q->orWhere('task_status_text', 'complete');
+                    }
+                })
+                ->where(function ($q) use ($date_str) {
+                    $q->whereDate('end_date', $date_str)
+                        ->orWhereDate('updated_at', $date_str);
+                })
                 ->count();
         }
-
-        $todos_completed_count = ToDo::where('business_id', $business_id)
-            ->whereHas('users', function ($q) use ($user_id) {
-                $q->where('user_id', $user_id);
-            })
-            ->where('status', 'Completed')
-            ->whereDate('updated_at', $date_str)
-            ->count();
-
-        $tasks_completed_count += $todos_completed_count;
 
         $attendance = EssentialsAttendance::where('business_id', $business_id)
             ->where('user_id', $user_id)
@@ -136,35 +141,81 @@ class EodPerformanceUtil
             ? $existing_eod->summary_json['daily_work_report_sections']
             : null;
 
+        $live_report = $this->buildDailyWorkReportData(
+            $business_id,
+            $user,
+            $date,
+            $logs,
+            $attendance_status,
+            $kpi_score,
+            $manager_final_score
+        );
+
         $daily_work_report = $has_manual_dwr
             ? $existing_eod->summary_json['daily_work_report']
-            : $this->buildDailyWorkReportData(
-                $business_id,
-                $user,
-                $date,
-                $logs,
-                $attendance_status,
-                $kpi_score,
-                $manager_final_score
-            );
+            : $live_report;
 
         if ($has_manual_dwr) {
             $saved_task_rows = (array) ($daily_work_report['detailed_tasks'] ?? []);
-            $has_saved_task_details = collect($saved_task_rows)->contains(function ($row) {
-                return is_array($row) && (trim((string) ($row['planned_work'] ?? '')) !== '' || trim((string) ($row['actual_work_done'] ?? '')) !== '');
-            });
-            // Preserve manually entered task details, but backfill old reports that only had blank template rows.
-            if (! $has_saved_task_details) {
-                $live_report = $this->buildDailyWorkReportData(
-                    $business_id,
-                    $user,
-                    $date,
-                    $logs,
-                    $attendance_status,
-                    $kpi_score,
-                    $manager_final_score
-                );
-                $daily_work_report['detailed_tasks'] = $live_report['detailed_tasks'];
+            $task_remarks_manual = ! empty($daily_work_report['task_remarks_manual']);
+            $saved_remarks_by_task_id = [];
+            $saved_remarks_by_kpi_id = [];
+            $saved_remarks_by_key = [];
+            $manual_extra_rows = [];
+
+            foreach ($saved_task_rows as $srow) {
+                if (! is_array($srow)) {
+                    continue;
+                }
+                $rem = trim((string) ($srow['remarks'] ?? ''));
+                if ($rem !== '') {
+                    if (! empty($srow['project_task_id'])) {
+                        $saved_remarks_by_task_id[(int) $srow['project_task_id']] = $rem;
+                    }
+                    if (! empty($srow['kpi_log_id'])) {
+                        $saved_remarks_by_kpi_id[(int) $srow['kpi_log_id']] = $rem;
+                    }
+                    $matchKey = mb_strtolower(trim((string) ($srow['task_module'] ?? '')).'|'.trim((string) ($srow['planned_work'] ?? '')));
+                    if ($matchKey !== '|') {
+                        $saved_remarks_by_key[$matchKey] = $rem;
+                    }
+                }
+                if (($srow['source'] ?? '') === 'manual') {
+                    $hasContent = trim((string) ($srow['task_module'] ?? '').($srow['planned_work'] ?? '').($srow['actual_work_done'] ?? '').($srow['remarks'] ?? '')) !== '';
+                    if ($hasContent) {
+                        $manual_extra_rows[] = $srow;
+                    }
+                }
+            }
+
+            // Always refresh auto-fetched Project Task rows & comments while preserving manual remarks and manually added rows.
+            $merged_tasks = [];
+            foreach ($live_report['detailed_tasks'] as $lrow) {
+                $tid = ! empty($lrow['project_task_id']) ? (int) $lrow['project_task_id'] : null;
+                $kid = ! empty($lrow['kpi_log_id']) ? (int) $lrow['kpi_log_id'] : null;
+                $matchKey = mb_strtolower(trim((string) ($lrow['task_module'] ?? '')).'|'.trim((string) ($lrow['planned_work'] ?? '')));
+
+                if ($tid && isset($saved_remarks_by_task_id[$tid])) {
+                    $lrow['remarks'] = $saved_remarks_by_task_id[$tid];
+                } elseif ($kid && isset($saved_remarks_by_kpi_id[$kid])) {
+                    $lrow['remarks'] = $saved_remarks_by_kpi_id[$kid];
+                } elseif ($matchKey !== '|' && isset($saved_remarks_by_key[$matchKey])) {
+                    $lrow['remarks'] = $saved_remarks_by_key[$matchKey];
+                }
+
+                $merged_tasks[] = $lrow;
+            }
+            foreach ($manual_extra_rows as $mrow) {
+                $merged_tasks[] = $mrow;
+            }
+            foreach ($merged_tasks as $idx => &$mrow) {
+                $mrow['sr_no'] = $idx + 1;
+            }
+            unset($mrow);
+
+            $daily_work_report['detailed_tasks'] = $merged_tasks;
+            if (empty($daily_work_report['header']['project_client']) || $daily_work_report['header']['project_client'] === 'General / Internal') {
+                $daily_work_report['header']['project_client'] = $live_report['header']['project_client'];
             }
         }
 
@@ -309,41 +360,49 @@ class EodPerformanceUtil
             $reporting_manager = $admin ? trim(($admin->first_name ?? '').' '.($admin->last_name ?? '')) : '-';
         }
 
-        // Pull today's To-Dos for the user (created, scheduled, or updated today)
-        $todos_today = ToDo::where('business_id', $business_id)
-            ->with(['projectChecklist', 'projectTask.project'])
-            ->whereHas('users', function ($q) use ($user_id) {
-                $q->where('user_id', $user_id);
-            })
-            ->where(function ($q) use ($date_str) {
-                $q->whereDate('date', $date_str)
-                    ->orWhereDate('due_date', $date_str)
-                    ->orWhereDate('end_date', $date_str)
-                    ->orWhereDate('created_at', $date_str)
-                    ->orWhereDate('updated_at', $date_str);
-            })
-            ->orderBy('id')
-            ->get();
-
-        // Pull today's Project Tasks for the user (skipping ones already represented by todos_today)
-        $todo_ids_today = $todos_today->pluck('id')->all();
+        // Pull today's Project Tasks for the user (never from To-Do tasks).
+        // Include tasks active/updated on this date OR tasks that received comments on this date.
         $project_tasks_today = collect();
         if (class_exists(ProjectTask::class)) {
-            $project_tasks_today = ProjectTask::with(['project'])
-                ->whereHas('users', function ($q) use ($user_id) {
-                    $q->where('user_id', $user_id);
+            $hasDueDateCol = Schema::hasColumn('project_tasks', 'due_date');
+            $hasCommentsTable = Schema::hasTable('project_task_comments');
+            $hasStatusLogsTable = Schema::hasTable('project_task_status_logs');
+
+            $relations = ['project'];
+            if ($hasCommentsTable) {
+                $relations['comments'] = function ($cq) {
+                    $cq->orderBy('created_at')->orderBy('id');
+                };
+            }
+
+            $project_tasks_today = ProjectTask::with($relations)
+                ->whereHas('project', function ($pq) use ($business_id) {
+                    $pq->where('business_id', $business_id);
                 })
-                ->where(function ($q) use ($date_str) {
+                ->where(function ($q) use ($user_id) {
+                    $q->where('user_id', $user_id)
+                        ->orWhereHas('users', function ($uq) use ($user_id) {
+                            $uq->where('users.id', $user_id);
+                        });
+                })
+                ->where(function ($q) use ($date_str, $hasDueDateCol, $hasCommentsTable, $hasStatusLogsTable) {
                     $q->whereDate('start_date', $date_str)
                         ->orWhereDate('end_date', $date_str)
-                        ->orWhereDate('due_date', $date_str)
                         ->orWhereDate('created_at', $date_str)
                         ->orWhereDate('updated_at', $date_str);
-                })
-                ->when(! empty($todo_ids_today), function ($q) use ($todo_ids_today) {
-                    $q->where(function ($sub) use ($todo_ids_today) {
-                        $sub->whereNull('todo_id')->orWhereNotIn('todo_id', $todo_ids_today);
-                    });
+                    if ($hasDueDateCol) {
+                        $q->orWhereDate('due_date', $date_str);
+                    }
+                    if ($hasCommentsTable) {
+                        $q->orWhereHas('comments', function ($cq) use ($date_str) {
+                            $cq->whereDate('created_at', $date_str);
+                        });
+                    }
+                    if ($hasStatusLogsTable) {
+                        $q->orWhereHas('statusLogs', function ($sq) use ($date_str) {
+                            $sq->whereDate('changed_at', $date_str);
+                        });
+                    }
                 })
                 ->orderBy('id')
                 ->get();
@@ -352,64 +411,125 @@ class EodPerformanceUtil
         $project_names = [];
         $detailed_tasks = [];
         $sr = 1;
+        $cleanText = static function ($text): string {
+            $decoded = html_entity_decode(strip_tags((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $decoded = str_replace("\xC2\xA0", ' ', $decoded);
+            $lines = preg_split('/\r\n|\r|\n/', $decoded);
+            $cleaned = array_values(array_filter(array_map(static function ($line) {
+                return trim(preg_replace('/[ \t]+/', ' ', $line));
+            }, $lines), static function ($line) {
+                return $line !== '';
+            }));
 
-        foreach ($todos_today as $t) {
-            $todo_project = $t->projectChecklist->project_name
-                ?? $t->projectTask->project->project_name
-                ?? 'General / Internal';
-            if ($todo_project !== 'General / Internal') {
-                $project_names[] = $todo_project;
-            }
-            $plain_desc = ! empty($t->description)
-                ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $t->description)))
-                : (string) ($t->task ?? ('To-Do '.($t->task_id ?? $t->id)));
-            $completion_date = ! empty($t->end_date)
-                ? Carbon::parse($t->end_date)->format('d-m-Y')
-                : $date->format('d-m-Y');
-            $time_spend = ! empty($t->estimated_hours) ? $t->estimated_hours.' hrs' : '-';
+            return implode("\n", $cleaned);
+        };
 
-            $detailed_tasks[] = [
-                'sr_no' => $sr++,
-                'task_module' => $todo_project,
-                'planned_work' => $t->task ?? ('To-Do '.($t->task_id ?? $t->id)),
-                'actual_work_done' => $plain_desc !== '' ? $plain_desc : (string) ($t->task ?? ''),
-                'status' => $t->status ?: 'In progress',
-                'time_spend' => $time_spend,
-                'completion_date' => $completion_date,
-                'remarks' => '',
-            ];
-        }
-
+        $project_task_names_lower = [];
         foreach ($project_tasks_today as $pt) {
             $proj_name = ! empty($pt->project) ? (string) $pt->project->project_name : 'Project Task';
             if (! empty($pt->project) && ! empty($pt->project->project_name)) {
                 $project_names[] = $pt->project->project_name;
             }
-            $status_label = $pt->status ? 'Completed' : (! empty($pt->task_status_text) ? ucwords(str_replace('_', ' ', $pt->task_status_text)) : 'In Progress');
+            $project_task_names_lower[] = mb_strtolower(trim((string) $pt->task_name));
+
+            if ((int) ($pt->status ?? 0) === 1) {
+                $status_label = 'Completed';
+            } elseif (class_exists(ProjectTaskStatusTimingUtil::class)) {
+                $status_label = ProjectTaskStatusTimingUtil::statusLabel(ProjectTaskStatusTimingUtil::resolveWorkflowStatus($pt));
+            } else {
+                $status_label = ! empty($pt->task_status_text)
+                    ? ucwords(str_replace('_', ' ', $pt->task_status_text))
+                    : 'In Progress';
+            }
+
             $completion_date = ! empty($pt->end_date)
                 ? Carbon::parse($pt->end_date)->format('d-m-Y')
-                : $date->format('d-m-Y');
+                : (! empty($pt->due_date) ? Carbon::parse($pt->due_date)->format('d-m-Y') : $date->format('d-m-Y'));
+
+            $time_spend = '-';
+            if (! empty($pt->start_date) && ! empty($pt->end_date)) {
+                $start_dt = Carbon::parse($pt->start_date);
+                $end_dt = Carbon::parse($pt->end_date);
+                if ($end_dt->greaterThan($start_dt)) {
+                    $diff_seconds = $end_dt->diffInSeconds($start_dt);
+                    $time_spend = class_exists(ProjectTaskStatusTimingUtil::class)
+                        ? ProjectTaskStatusTimingUtil::formatDuration($diff_seconds)
+                        : ($start_dt->diffInMinutes($end_dt).'m');
+                }
+            }
+
+            // Populate Actual Work Done from task comments (preferring comments added on the report date,
+            // falling back to all comments on the task, then task remark, then task name).
+            $task_comments = $pt->relationLoaded('comments') ? $pt->comments : collect();
+            $comments_on_date = $task_comments->filter(function ($c) use ($date_str) {
+                return ! empty($c->created_at) && Carbon::parse($c->created_at)->toDateString() === $date_str;
+            });
+
+            $actual_work_done = '';
+            $chosen_comments = collect();
+            if ($comments_on_date->isNotEmpty()) {
+                $user_comments_on_date = $comments_on_date->where('user_id', $user_id);
+                $chosen_comments = $user_comments_on_date->isNotEmpty() ? $user_comments_on_date : $comments_on_date;
+            } elseif ($task_comments->isNotEmpty()) {
+                $user_all_comments = $task_comments->where('user_id', $user_id);
+                $chosen_comments = $user_all_comments->isNotEmpty() ? $user_all_comments : $task_comments;
+            }
+
+            if ($chosen_comments->isNotEmpty()) {
+                $comment_lines = $chosen_comments->map(function ($c) use ($cleanText) {
+                    $txt = $cleanText($c->comment ?? '');
+                    if ($txt === '') {
+                        return '';
+                    }
+
+                    return '• '.str_replace("\n", "\n  ", $txt);
+                })->filter(function ($txt) {
+                    return $txt !== '';
+                })->values()->all();
+                if (! empty($comment_lines)) {
+                    $actual_work_done = implode("\n", $comment_lines);
+                }
+            }
+
+            $task_remark_text = ! empty($pt->remark) ? $cleanText($pt->remark) : '';
+
+            if ($actual_work_done === '' && $task_remark_text !== '') {
+                $actual_work_done = $task_remark_text;
+            }
+
+            if ($actual_work_done === '') {
+                $actual_work_done = (string) $pt->task_name;
+            }
 
             $detailed_tasks[] = [
                 'sr_no' => $sr++,
+                'project_task_id' => (int) $pt->id,
+                'source' => 'project_task',
                 'task_module' => $proj_name,
                 'planned_work' => $pt->task_name,
-                'actual_work_done' => ! empty($pt->remark) ? $pt->remark : $pt->task_name,
+                'actual_work_done' => $actual_work_done,
                 'status' => $status_label,
-                'time_spend' => '-',
+                'time_spend' => $time_spend,
                 'completion_date' => $completion_date,
-                'remarks' => '',
+                'remarks' => $task_remark_text,
             ];
         }
 
-        // Also include standalone KPI logs (not linked to a To-Do already listed)
-        $standalone_logs = $logs->filter(function ($l) use ($todo_ids_today) {
-            return empty($l->todo_id) || ! in_array((int) $l->todo_id, $todo_ids_today, true);
+        // Also include standalone manual KPI logs (exclude To-Do-linked logs and logs duplicating Project Tasks)
+        $standalone_logs = $logs->filter(function ($l) use ($project_task_names_lower) {
+            if (! empty($l->todo_id)) {
+                return false;
+            }
+            $summary_lower = mb_strtolower(trim((string) ($l->work_summary ?? '')));
+
+            return $summary_lower === '' || ! in_array($summary_lower, $project_task_names_lower, true);
         });
         foreach ($standalone_logs as $l) {
             $kra_row = $l->kraKpi ?? EssentialsDesignationKra::find($l->kra_kpi_id);
             $detailed_tasks[] = [
                 'sr_no' => $sr++,
+                'kpi_log_id' => (int) $l->id,
+                'source' => 'kpi_log',
                 'task_module' => $kra_row ? $kra_row->kra_title : 'KPI Work',
                 'planned_work' => $kra_row ? $kra_row->kpi_title : $l->work_summary,
                 'actual_work_done' => $l->work_summary,

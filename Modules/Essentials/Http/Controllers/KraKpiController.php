@@ -563,7 +563,7 @@ class KraKpiController extends Controller
                 foreach ($keys as $k) {
                     $val = trim((string) ($row[$k] ?? ''));
                     $clean[$k] = $val;
-                    if ($val !== '' && $k !== 'sr_no') {
+                    if ($val !== '' && ! in_array($k, ['sr_no', 'project_task_id', 'kpi_log_id', 'source'], true)) {
                         $hasAny = true;
                     }
                 }
@@ -584,7 +584,7 @@ class KraKpiController extends Controller
             ? true
             : ! empty($saved_report_data['task_remarks_manual']);
         $detailed_tasks = $filterRows($submitted_task_rows, [
-            'sr_no', 'task_module', 'planned_work', 'actual_work_done', 'status', 'time_spend', 'completion_date', 'remarks',
+            'sr_no', 'project_task_id', 'kpi_log_id', 'source', 'task_module', 'planned_work', 'actual_work_done', 'status', 'time_spend', 'completion_date', 'remarks',
         ]);
         foreach ($detailed_tasks as $i => &$dt) {
             $dt['sr_no'] = $dt['sr_no'] !== '' ? $dt['sr_no'] : ($i + 1);
@@ -706,6 +706,13 @@ class KraKpiController extends Controller
         $eod_report->summary_json = $summary;
         $eod_report->tasks_completed_count = EodPerformanceUtil::countCompletedDetailedTasks($detailed_tasks);
         $eod_report->save();
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'msg' => 'Daily Work Report saved successfully.',
+            ]);
+        }
 
         return redirect()
             ->route('hrm.kra-kpi.eod-report', ['user_id' => $target_user->id, 'date' => $date_obj->toDateString()])

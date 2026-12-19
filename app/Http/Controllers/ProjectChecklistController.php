@@ -4207,11 +4207,11 @@ class ProjectChecklistController extends Controller
                 'document' => 'nullable|file|max:10240', // Max 10MB
             ]);
 
-            $task = ProjectTask::findOrFail($task_id);
-            
+            $task = ProjectTask::with('project')->findOrFail($task_id);
+
             // Verify task belongs to user's business
             $business_id = request()->session()->get('user.business_id');
-            if ($task->project->business_id != $business_id) {
+            if (! $task->project || $task->project->business_id != $business_id) {
                 abort(403, 'Unauthorized action.');
             }
 
@@ -5346,6 +5346,11 @@ class ProjectChecklistController extends Controller
     {
         $project_id = (int) $project->id;
         $task_id = $task ? (int) $task->id : null;
+
+        if ($this->dispatchProjectUpdateEmailBackground($project_id, $task_id, $template_for, $template_data)) {
+            return;
+        }
+
         $controller = $this;
 
         \App\Utils\NotificationUtil::runAfterResponse(function () use ($controller, $project_id, $task_id, $template_for, $template_data) {
@@ -5359,9 +5364,67 @@ class ProjectChecklistController extends Controller
     }
 
     /**
+     * Dispatch project update email in a detached background PHP CLI process so HTTP requests return immediately.
+     */
+    private function dispatchProjectUpdateEmailBackground(int $project_id, ?int $task_id, string $template_for, array $template_data): bool
+    {
+        if (! function_exists('popen') || ! function_exists('pclose')) {
+            return false;
+        }
+
+        $isWindows = DIRECTORY_SEPARATOR === '\\';
+        $phpBin = null;
+        $candidates = [];
+        if (defined('PHP_BINARY') && PHP_BINARY !== '') {
+            $base = strtolower(basename(PHP_BINARY));
+            if ($base === 'php.exe' || $base === 'php') {
+                $candidates[] = PHP_BINARY;
+            }
+        }
+        $iniFile = php_ini_loaded_file();
+        if (! empty($iniFile)) {
+            $candidates[] = dirname($iniFile).DIRECTORY_SEPARATOR.($isWindows ? 'php.exe' : 'php');
+        }
+        if ($isWindows) {
+            $candidates[] = 'C:\\xampp\\php\\php.exe';
+        }
+        foreach ($candidates as $cand) {
+            if (! empty($cand) && @is_file($cand)) {
+                $phpBin = $cand;
+                break;
+            }
+        }
+        if (! $phpBin) {
+            return false;
+        }
+
+        $payloadB64 = base64_encode(json_encode([
+            'project_id' => $project_id,
+            'task_id' => $task_id,
+            'template_for' => $template_for,
+            'template_data' => $template_data,
+        ]));
+
+        $artisan = base_path('artisan');
+        if ($isWindows) {
+            $cmd = 'start /B "" "'.$phpBin.'" "'.$artisan.'" project:send-update-email '.$payloadB64.' > NUL 2>&1';
+        } else {
+            $cmd = escapeshellarg($phpBin).' '.escapeshellarg($artisan).' project:send-update-email '.escapeshellarg($payloadB64).' > /dev/null 2>&1 &';
+        }
+
+        $handle = @popen($cmd, 'r');
+        if ($handle === false) {
+            return false;
+        }
+        @pclose($handle);
+
+        return true;
+    }
+
+    /**
      * Send project update email to all assigned users.
      */
-    private function sendProjectUpdateEmailToAssignedUsers(ProjectChecklist $project, string $template_for, array $template_data = [], ?ProjectTask $task = null): void
+    public function sendProjectUpdateEmailToAssignedUsers(ProjectChecklist $project, string $template_for, array $template_data = [], ?ProjectTask $task = null): void
     {
         try {
             (new NotificationUtil())->configureEmail();

@@ -355,11 +355,11 @@
                             <td>{{ $row['sr_no'] ?? $loop->iteration }}</td>
                             <td>{{ $row['task_module'] ?? '-' }}</td>
                             <td>{{ $row['planned_work'] ?? '-' }}</td>
-                            <td>{{ $row['actual_work_done'] ?? '-' }}</td>
+                            <td style="white-space:pre-wrap;">{{ $row['actual_work_done'] ?? '-' }}</td>
                             <td>{{ $row['status'] ?? '-' }}</td>
                             <td>{{ $row['time_spend'] ?? '-' }}</td>
                             <td>{{ $row['completion_date'] ?? '-' }}</td>
-                            <td>{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}</td>
+                            <td style="white-space:pre-wrap;">{{ $row['remarks'] ?? '' }}</td>
                         </tr>
                     @empty
                         <tr class="empty-row"><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
@@ -383,14 +383,19 @@
                 <tbody id="tasks_body">
                     @foreach($edit_tasks as $idx => $row)
                         <tr>
-                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][sr_no]" value="{{ $row['sr_no'] ?? ($idx + 1) }}">{{ $row['sr_no'] ?? ($idx + 1) }}</td>
+                            <td>
+                                <input type="hidden" name="detailed_tasks[{{ $idx }}][sr_no]" value="{{ $row['sr_no'] ?? ($idx + 1) }}">{{ $row['sr_no'] ?? ($idx + 1) }}
+                                <input type="hidden" name="detailed_tasks[{{ $idx }}][project_task_id]" value="{{ $row['project_task_id'] ?? '' }}">
+                                <input type="hidden" name="detailed_tasks[{{ $idx }}][kpi_log_id]" value="{{ $row['kpi_log_id'] ?? '' }}">
+                                <input type="hidden" name="detailed_tasks[{{ $idx }}][source]" value="{{ $row['source'] ?? '' }}">
+                            </td>
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][task_module]" value="{{ $row['task_module'] ?? '' }}">{{ $row['task_module'] ?? '' }}</td>
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][planned_work]" value="{{ $row['planned_work'] ?? '' }}">{{ $row['planned_work'] ?? '' }}</td>
-                            <td><input type="hidden" name="detailed_tasks[{{ $idx }}][actual_work_done]" value="{{ $row['actual_work_done'] ?? '' }}">{{ $row['actual_work_done'] ?? '' }}</td>
+                            <td style="white-space:pre-wrap;"><input type="hidden" name="detailed_tasks[{{ $idx }}][actual_work_done]" value="{{ $row['actual_work_done'] ?? '' }}">{{ $row['actual_work_done'] ?? '' }}</td>
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][status]" value="{{ $row['status'] ?? '' }}">{{ $row['status'] ?? '' }}</td>
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][time_spend]" value="{{ $row['time_spend'] ?? '' }}">{{ $row['time_spend'] ?? '' }}</td>
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][completion_date]" value="{{ $row['completion_date'] ?? '' }}">{{ $row['completion_date'] ?? '' }}</td>
-                            <td><input type="text" name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" value="{{ $taskRemarksManual ? ($row['remarks'] ?? '') : '' }}"></td>
+                            <td><textarea name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" rows="1" style="min-height:28px;resize:vertical;">{{ $row['remarks'] ?? '' }}</textarea></td>
                             <td style="text-align:center;"><button type="button" class="btn-del-row" onclick="removeRow(this)">&times;</button></td>
                         </tr>
                     @endforeach
@@ -691,6 +696,13 @@
                     input.value = idx + 1;
                 }
                 td.appendChild(input);
+                if (prefix === 'detailed_tasks' && col === 'sr_no') {
+                    var srcInput = document.createElement('input');
+                    srcInput.type = 'hidden';
+                    srcInput.name = prefix + '[' + idx + '][source]';
+                    srcInput.value = 'manual';
+                    td.appendChild(srcInput);
+                }
                 tr.appendChild(td);
             });
             var tdDel = document.createElement('td');

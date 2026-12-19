@@ -3416,10 +3416,11 @@
             var taskId = $(this).data('task-id');
             var taskName = $(this).data('task-name');
             
+            $('#add_comment_form')[0].reset();
             $('#comment_task_id').val(taskId);
             $('#addCommentModalLabel').text('@lang("Add Task Comment") - ' + taskName);
             $('#add_comment_form').attr('action', '{{ url("project-tasks") }}/' + taskId + '/comments');
-            $('#add_comment_form')[0].reset();
+            $('#submit_comment_btn').prop('disabled', false).data('submitting', false).html('@lang("messages.save")');
             
             // Load existing comments
             loadComments(taskId);
@@ -3494,12 +3495,32 @@
             });
         }
 
-        // Handle comment form submission
+        // Handle comment form submission (with double-submit guard & loading state)
+        $('#add_comment_form').on('submit', function(e) {
+            e.preventDefault();
+            $('#submit_comment_btn').trigger('click');
+        });
+
         $('#submit_comment_btn').on('click', function() {
+            var $btn = $(this);
+            if ($btn.prop('disabled') || $btn.data('submitting')) {
+                return;
+            }
+
             var form = $('#add_comment_form');
+            var commentVal = $.trim(form.find('[name="comment"]').val() || '');
+            if (!commentVal) {
+                toastr.error('@lang("Please enter a comment.")');
+                form.find('[name="comment"]').focus();
+                return;
+            }
+
+            var taskId = $('#comment_task_id').val();
             var formData = new FormData(form[0]);
-            formData.append('_token', '{{ csrf_token() }}');
-            
+            var origHtml = $btn.data('orig-html') || $btn.html();
+            $btn.data('orig-html', origHtml);
+            $btn.data('submitting', true).prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> @lang("Saving...")');
+
             $.ajax({
                 url: form.attr('action'),
                 method: 'POST',
@@ -3510,11 +3531,13 @@
                     if (response.success) {
                         toastr.success(response.msg);
                         form[0].reset();
-                        // Reload comments
-                        var taskId = $('#comment_task_id').val();
-                        loadComments(taskId);
-                        // Reload task table to show updated comment count in timeline button
-                        window.project_tasks_table.ajax.reload(null, false);
+                        $('#comment_task_id').val(taskId);
+                        if (taskId) {
+                            loadComments(taskId);
+                        }
+                        if (window.project_tasks_table) {
+                            window.project_tasks_table.ajax.reload(null, false);
+                        }
                     } else {
                         toastr.error(safeErrorMessage(response));
                     }
@@ -3525,6 +3548,9 @@
                         errorMsg = xhr.responseJSON.msg;
                     }
                     toastr.error(errorMsg);
+                },
+                complete: function() {
+                    $btn.data('submitting', false).prop('disabled', false).html(origHtml);
                 }
             });
         });
