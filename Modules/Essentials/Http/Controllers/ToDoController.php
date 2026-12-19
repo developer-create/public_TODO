@@ -3,13 +3,18 @@
 namespace Modules\Essentials\Http\Controllers;
 
 use App\Media;
+use App\ProjectChecklist;
+use App\ProjectTask;
+use App\ProjectTaskStatusLog;
 use App\User;
 use App\Utils\ModuleUtil;
 use App\Utils\NotificationUtil;
+use App\Utils\ProjectTaskStatusTimingUtil;
 use App\Utils\Util;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Mail;
 use Carbon\Carbon;
@@ -112,162 +117,280 @@ class ToDoController extends Controller
      *
      * @return Response
      */
+    /**
+     * Build base ProjectTask query with role/location visibility and request filters.
+     */
+    protected function buildProjectTasksBaseQuery(Request $request, int $business_id, bool $applyFilters = true)
+    {
+        $is_todo_location_manager = $this->isTodoLocationManager($business_id);
+        $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
+        $currentUser = auth()->user();
+        $auth_id = (int) $currentUser->id;
+        $user_role_id = $currentUser->roleId ?? 0;
+
+        $tasks = ProjectTask::query()
+            ->join('project_checklists as pc', 'project_tasks.project_checklist_id', '=', 'pc.id')
+            ->where('pc.business_id', $business_id);
+
+        if ($currentUser->can('superadmin') || $is_admin) {
+            // Full visibility within business
+        } elseif ($user_role_id == 14 || $is_todo_location_manager) {
+            $admin_user_ids = $this->commonUtil->getAdminUserIds($business_id);
+            $permitted_locations = $this->getTodoManagerLocations($business_id);
+            if ($permitted_locations === 'all') {
+                $permitted_locations = \App\BusinessLocation::where('business_id', $business_id)->pluck('id')->all();
+            }
+
+            if (empty($permitted_locations)) {
+                $tasks->whereRaw('1 = 0');
+            } else {
+                $tasks->where(function ($q) use ($permitted_locations, $admin_user_ids, $auth_id) {
+                    $q->whereHas('users', function ($sq) use ($permitted_locations, $admin_user_ids) {
+                        $sq->whereIn('users.location_id', (array) $permitted_locations);
+                        if (! empty($admin_user_ids)) {
+                            $sq->whereNotIn('users.id', $admin_user_ids);
+                        }
+                    })->orWhereHas('assignedUser', function ($sq) use ($permitted_locations, $admin_user_ids) {
+                        $sq->whereIn('users.location_id', (array) $permitted_locations);
+                        if (! empty($admin_user_ids)) {
+                            $sq->whereNotIn('users.id', $admin_user_ids);
+                        }
+                    })->orWhere('project_tasks.user_id', $auth_id)
+                      ->orWhere('pc.created_by', $auth_id);
+                });
+            }
+        } else {
+            $restrictMyTasks = $currentUser->can('project_checklist.view_my_assigned_tasks');
+            $tasks->where(function ($q) use ($auth_id, $restrictMyTasks) {
+                $q->where('project_tasks.user_id', $auth_id)
+                    ->orWhereHas('users', function ($sq) use ($auth_id) {
+                        $sq->where('users.id', $auth_id);
+                    });
+                if (! $restrictMyTasks) {
+                    $q->orWhere('pc.created_by', $auth_id);
+                }
+            });
+        }
+
+        if ($applyFilters) {
+            if (! empty($request->priority)) {
+                $tasks->where('project_tasks.priority', $request->priority);
+            }
+
+            if (! empty($request->status)) {
+                $statusFilter = strtolower(trim((string) $request->status));
+                $hasTaskStatusText = Schema::hasColumn('project_tasks', 'task_status_text');
+                if ($statusFilter === 'completed' || $statusFilter === 'complete') {
+                    $tasks->where(function ($q) use ($hasTaskStatusText) {
+                        $q->where('project_tasks.status', 1);
+                        if ($hasTaskStatusText) {
+                            $q->orWhere('project_tasks.task_status_text', 'complete');
+                        }
+                    });
+                } elseif ($statusFilter === 'in progress' || $statusFilter === 'inprogress') {
+                    $tasks->where('project_tasks.status', 0)
+                        ->where(function ($q) use ($hasTaskStatusText) {
+                            $q->where('project_tasks.review_status', 'inprogress');
+                            if ($hasTaskStatusText) {
+                                $q->orWhere('project_tasks.task_status_text', 'inprogress');
+                            }
+                        });
+                } elseif ($statusFilter === 'in review' || $statusFilter === 'in_review') {
+                    $tasks->where('project_tasks.status', 0)
+                        ->where(function ($q) use ($hasTaskStatusText) {
+                            $q->where('project_tasks.review_status', 'in_review');
+                            if ($hasTaskStatusText) {
+                                $q->orWhere('project_tasks.task_status_text', 'in_review');
+                            }
+                        });
+                } elseif ($statusFilter === 'incomplete' || $statusFilter === 'new') {
+                    $tasks->where('project_tasks.status', 0)
+                        ->where(function ($q) use ($hasTaskStatusText) {
+                            $q->where(function ($sub) {
+                                $sub->whereNull('project_tasks.review_status')
+                                    ->orWhere('project_tasks.review_status', '')
+                                    ->orWhere('project_tasks.review_status', 'incomplete');
+                            });
+                            if ($hasTaskStatusText) {
+                                $q->where(function ($sub) {
+                                    $sub->whereNull('project_tasks.task_status_text')
+                                        ->orWhere('project_tasks.task_status_text', '')
+                                        ->orWhere('project_tasks.task_status_text', 'incomplete');
+                                });
+                            }
+                        });
+                }
+            }
+
+            if (! empty($request->user_id)) {
+                $filterUid = (int) $request->user_id;
+                $tasks->where(function ($q) use ($filterUid) {
+                    $q->where('project_tasks.user_id', $filterUid)
+                        ->orWhereHas('users', function ($sq) use ($filterUid) {
+                            $sq->where('users.id', $filterUid);
+                        });
+                });
+            }
+
+            if (! empty($request->start_date) && ! empty($request->end_date)) {
+                $start = $request->start_date;
+                $end = $request->end_date;
+                $tasks->where(function ($q) use ($start, $end) {
+                    $q->whereBetween(DB::raw('DATE(project_tasks.start_date)'), [$start, $end])
+                        ->orWhere(function ($sub) use ($start, $end) {
+                            $sub->whereNull('project_tasks.start_date')
+                                ->whereBetween(DB::raw('DATE(project_tasks.created_at)'), [$start, $end]);
+                        });
+                });
+            }
+        }
+
+        return $tasks;
+    }
+
+    /**
+     * Map a ProjectTask workflow status to To-Do display status key.
+     */
+    protected function mapProjectTaskStatusKey(ProjectTask $task): string
+    {
+        if ((int) ($task->status ?? 0) === 1) {
+            return 'Completed';
+        }
+        $wf = class_exists(ProjectTaskStatusTimingUtil::class)
+            ? ProjectTaskStatusTimingUtil::resolveWorkflowStatus($task)
+            : strtolower(trim((string) ($task->task_status_text ?? $task->review_status ?? 'incomplete')));
+
+        switch ($wf) {
+            case 'complete':
+                return 'Completed';
+            case 'inprogress':
+                return 'In progress';
+            case 'in_review':
+                return 'In review';
+            case 'correction_needed':
+                return 'Correction needed';
+            case 'to_be_tested':
+                return 'To be tested';
+            case 'cancelled':
+                return 'Cancelled';
+            default:
+                return 'Incomplete';
+        }
+    }
+
+    /**
+     * Display a listing of the resource (sourced exclusively from ProjectTask).
+     *
+     * @return Response
+     */
     public function index(Request $request)
     {
-        $business_id = request()->session()->get('user.business_id');
-        $is_todo_location_manager = $this->isTodoLocationManager((int) $business_id);
+        $business_id = (int) request()->session()->get('user.business_id');
+        $is_todo_location_manager = $this->isTodoLocationManager($business_id);
         if (! (auth()->user()->can('superadmin') || $this->moduleUtil->hasThePermissionInSubscription($business_id, 'essentials_module'))) {
             abort(403, 'Unauthorized action.');
         }
         $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
-        
+
         $auth_id = auth()->user()->id;
 
         $task_statuses = ToDo::getTaskStatus();
         $priorities = ToDo::getTaskPriorities();
 
         if (request()->ajax()) {
-            $todos = ToDo::where('essentials_to_dos.business_id', $business_id)
-                        ->with(['users.department', 'assigned_by', 'projectChecklist'])
-                        ->select('essentials_to_dos.*');
+            $tasks = $this->buildProjectTasksBaseQuery($request, $business_id, true)
+                ->with(['users.department', 'assignedUser.department', 'project.createdBy'])
+                ->select([
+                    'project_tasks.*',
+                    'project_tasks.task_name as task',
+                    'project_tasks.remark as description',
+                    'project_tasks.start_date as date',
+                    'pc.project_name as project_name',
+                ]);
 
-            if (! empty($request->priority)) {
-                $todos->where('essentials_to_dos.priority', $request->priority);
-            }
-
-            if (! empty($request->status)) {
-                $todos->where('essentials_to_dos.status', $request->status);
-            }
-
-            // Hardcoded role-based filtering
-            $currentUser = auth()->user();
-            $user_role_id = $currentUser->roleId ?? 0;
-            
-            // SUPERADMIN or ADMIN should see everything
-            if (auth()->user()->can('superadmin') || $is_admin) {
-                // Main Admin (Role ID 1) - Can see ALL tasks in the business
-            } elseif ($user_role_id == 14 || $is_todo_location_manager) {
-                // Sub-admin (Role ID 14) - Strict location-based visibility
-                $admin_user_ids = $this->commonUtil->getAdminUserIds($business_id);
-                $permitted_locations = $this->getTodoManagerLocations((int) $business_id);
-                if (empty($permitted_locations)) {
-                    $todos->whereRaw('1 = 0');
-                } else {
-                    $todos->whereHas('users', function ($q) use ($permitted_locations, $admin_user_ids) {
-                        $q->whereIn('users.location_id', $permitted_locations)
-                            ->whereNotIn('users.id', $admin_user_ids);
-                    });
-                }
-            } else {
-                // Any other role - Show their own OR assigned tasks
-                $todos->where(function($query) use ($auth_id) {
-                    $query->whereHas('users', function ($q) use ($auth_id) {
-                        $q->where('user_id', $auth_id);
-                    })->orWhere('created_by', $auth_id);
-                });
-            }
-
-            //Filter by user id.
-            if (! empty($request->user_id)) {
-                $user_id = $request->user_id;
-                $todos->where(function ($q) use ($user_id, $auth_id) {
-                    $q->whereHas('users', function ($sq) use ($user_id) {
-                        $sq->where('users.id', $user_id);
-                    });
-
-                    // If filtering by current user, also show tasks created by current user
-                    if ((int) $user_id === (int) $auth_id) {
-                        $q->orWhere('essentials_to_dos.created_by', $auth_id);
-                    }
-                });
-            }
-
-            //Filter by date.
-            if (! empty($request->start_date) && ! empty($request->end_date)) {
-                $start = $request->start_date;
-                $end = $request->end_date;
-                $todos->whereDate('date', '>=', $start)
-                            ->whereDate('date', '<=', $end);
-            }
-
-            return Datatables::of($todos)
+            return Datatables::of($tasks)
                 ->addColumn(
                     'action',
                     function ($row) use ($is_todo_location_manager) {
+                        $mappedStatus = $this->mapProjectTaskStatusKey($row);
                         $html = '<div class="btn-group">
                             <button type="button" class="btn btn-info dropdown-toggle btn-xs" data-toggle="dropdown" aria-expanded="false">'.__('messages.actions').'<span class="caret"></span><span class="sr-only">Toggle Dropdown</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-right" role="menu">';
 
-                        if (auth()->user()->can('essentials.edit_todos') || $is_todo_location_manager) {
-                            $html .= '<li><a href="#" data-href="'.action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'edit'], [$row->id]).'" class="btn-modal" data-container="#task_modal"><i class="glyphicon glyphicon-edit"></i> '.__('messages.edit').'</a></li>';
-                        }
+                        $html .= '<li><a href="'.url('/project-tasks/' . $row->id).'" ><i class="fa fa-eye"></i> '.__('messages.view').'</a></li>';
 
-                        if (auth()->user()->can('essentials.delete_todos') || $is_todo_location_manager) {
+                        $html .= '<li><a href="#" class="change_status" data-status="'.$mappedStatus.'" data-task_id="'.$row->id.'"><i class="fas fa-check-circle"></i> '.__('essentials::lang.change_status').'</a></li>';
+
+                        if (auth()->user()->can('essentials.delete_todos') || auth()->user()->can('project_checklist.update') || $is_todo_location_manager) {
                             $html .= '<li><a href="#" data-href="'.action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'destroy'], [$row->id]).'" class="delete_task" ><i class="fa fa-trash"></i> '.__('messages.delete').'</a></li>';
                         }
-
-                        $html .= '<li><a href="'.action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'show'], [$row->id]).'" ><i class="fa fa-eye"></i> '.__('messages.view').'</a></li>';
-
-                        $html .= '<li><a href="#" class="change_status" data-status="'.$row->status.'" data-task_id="'.$row->id.'"><i class="fas fa-check-circle"></i> '.__('essentials::lang.change_status').'</a></li>';
 
                         $html .= '</ul></div>';
 
                         return $html;
                     }
                 )
-                // ->editColumn('task1', function ($row) use ($priorities) {
-                //     $html = '<a href="'.action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'show'], [$row->id]).'" >'.$row->task.'</a> <br>
-                //         <a data-href="'.action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'viewSharedDocs'], [$row->id]).'" class="btn btn-primary btn-xs view-shared-docs">'.__('essentials::lang.docs').'</a>';
-
-                //     if (! empty($row->priority)) {
-                //         $bg_color = ! empty($this->priority_colors[$row->priority]) ? $this->priority_colors[$row->priority] : 'bg-gray';
-
-                //         $html .= ' &nbsp; <span class="label '.$bg_color.'"> '.$priorities[$row->priority].'</span>';
-                //     }
-
-                //     return $html;
-                // })
+                ->addColumn('task_id', function ($row) {
+                    return $row->task_code;
+                })
+                ->orderColumn('task_id', 'project_tasks.id $1')
+                ->filterColumn('task_id', function ($query, $keyword) {
+                    $num = preg_replace('/[^0-9]/', '', (string) $keyword);
+                    $query->where(function ($q) use ($keyword, $num) {
+                        $q->where('project_tasks.id', 'like', "%{$keyword}%");
+                        if ($num !== '') {
+                            $q->orWhere('project_tasks.id', (int) $num);
+                        }
+                    });
+                })
                 ->addColumn('assigned_by', function ($row) {
-                    return !empty($row->assigned_by) ? $row->assigned_by->user_full_name : '-';
+                    return ($row->project && $row->project->createdBy) ? $row->project->createdBy->user_full_name : '-';
                 })
                 ->addColumn('view_url', function ($row) {
-                    return action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'show'], [$row->id]);
+                    return url('/project-tasks/' . $row->id);
                 })
-                 ->addColumn('department', function ($row) {
-                    $users = [];
-                    foreach ($row->users as $user) {
-                        if (!empty($user->department)) {
-                            $users[] = $user->department->name;
-                        } else {
-                            $users[] = '-';
-                        }
+                ->addColumn('department', function ($row) {
+                    $assigned = $row->users->isNotEmpty() ? $row->users : ($row->assignedUser ? collect([$row->assignedUser]) : collect());
+                    $depts = [];
+                    foreach ($assigned as $user) {
+                        $depts[] = ! empty($user->department) ? $user->department->name : '-';
                     }
 
-                    return implode(', ', $users);
+                    return ! empty($depts) ? implode(', ', $depts) : '-';
                 })
-                ->editColumn('users', function ($row) {
-                    $users = [];
-                    foreach ($row->users as $user) {
-                        $users[] = !empty($user) ? $user->user_full_name : '-';
+                ->filterColumn('department', function ($query, $keyword) {
+                    $query->whereHas('users.department', function ($q) use ($keyword) {
+                        $q->where('categories.name', 'like', "%{$keyword}%");
+                    });
+                })
+                ->addColumn('users', function ($row) {
+                    $assigned = $row->users->isNotEmpty() ? $row->users : ($row->assignedUser ? collect([$row->assignedUser]) : collect());
+                    $names = [];
+                    foreach ($assigned as $user) {
+                        $names[] = ! empty($user) ? $user->user_full_name : '-';
                     }
 
-                    return implode(', ', $users);
+                    return ! empty($names) ? implode(', ', $names) : '-';
                 })
-                ->addColumn('project_name', function ($row) {
-                    if ($row->projectChecklist) {
-                        $url = action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$row->projectChecklist->id]);
-                        return '<a href="' . $url . '">' . htmlspecialchars($row->projectChecklist->project_name, ENT_QUOTES, 'UTF-8') . '</a>';
+                ->editColumn('project_name', function ($row) {
+                    if ($row->project) {
+                        $url = action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$row->project->id]);
+
+                        return '<a href="' . $url . '">' . htmlspecialchars($row->project->project_name, ENT_QUOTES, 'UTF-8') . '</a>';
                     }
+
                     return '-';
                 })
                 ->editColumn('created_at', function ($row) {
                     return $this->formatTodoDatetime($row->created_at);
                 })
                 ->editColumn('date', function ($row) {
-                    $formatted = $this->formatTodoDatetime($row->date);
+                    $formatted = $this->formatTodoDatetime($row->start_date);
+
                     return $formatted !== '' ? '<span style="white-space:nowrap;">' . e($formatted) . '</span>' : '-';
                 })
+                ->orderColumn('date', 'project_tasks.start_date $1')
                 ->editColumn('due_date', function ($row) {
                     return ! empty($row->due_date) ? \Carbon\Carbon::parse($row->due_date)->format('d-m-Y') : '-';
                 })
@@ -283,8 +406,7 @@ class ToDoController extends Controller
                         }
                     }
 
-                    // For Completed tasks with missing/invalid end_date, fall back to updated_at (completion timestamp)
-                    if (! $isValidEnd && strtolower(trim((string) $row->status)) === 'completed' && ! empty($row->updated_at)) {
+                    if (! $isValidEnd && (int) ($row->status ?? 0) === 1 && ! empty($row->updated_at)) {
                         $rawEnd = $row->updated_at;
                         $isValidEnd = true;
                     }
@@ -294,21 +416,23 @@ class ToDoController extends Controller
                     }
 
                     $formatted = $this->formatTodoDatetime($rawEnd);
+
                     return $formatted !== '' ? '<span style="white-space:nowrap;">' . e($formatted) . '</span>' : '<span class="text-muted">-</span>';
                 })
                 ->addColumn('estimated_time', function ($row) {
-                    if (empty($row->date)) {
+                    if (empty($row->start_date)) {
                         return '<span class="estimated-time-label text-muted" title="Start date not set">No start date</span>';
                     }
 
                     try {
-                        $start = \Carbon\Carbon::parse($row->date);
+                        $start = \Carbon\Carbon::parse($row->start_date);
                     } catch (\Throwable $e) {
                         return '<span class="estimated-time-label text-muted">Invalid start date</span>';
                     }
 
                     $now = \Carbon\Carbon::now();
-                    $statusLower = strtolower(trim((string) $row->status));
+                    $mappedStatus = $this->mapProjectTaskStatusKey($row);
+                    $statusLower = strtolower($mappedStatus);
 
                     $validEnd = null;
                     if (! empty($row->end_date)) {
@@ -337,10 +461,10 @@ class ToDoController extends Controller
                         if ($diff->i > 0) {
                             $parts[] = $diff->i . ' minute' . ($diff->i > 1 ? 's' : '');
                         }
+
                         return implode(', ', $parts);
                     };
 
-                    // Completed tasks: freeze duration at end_date (or updated_at if end_date was not recorded)
                     if ($statusLower === 'completed') {
                         $end = $validEnd;
                         if (! $end && ! empty($row->updated_at)) {
@@ -359,15 +483,15 @@ class ToDoController extends Controller
                         if ($durText === '') {
                             return '<span class="estimated-time-label label-success" style="white-space:nowrap;" title="' . e($tooltip) . '">Instant</span>';
                         }
+
                         return '<span class="estimated-time-label label-success" style="white-space:nowrap;" title="' . e($tooltip) . '">' . e($durText) . '</span>';
                     }
 
-                    // Active tasks (In progress / Incomplete / In review / New)
                     $targetEnd = ($validEnd && $validEnd->gt($start)) ? $validEnd : $now;
                     $durText = $formatDuration($start, $targetEnd);
                     $isPlanned = ($validEnd && $validEnd->gt($start));
                     $tooltip = 'From: ' . $start->format('d-m-Y H:i') . ' To: ' . $targetEnd->format('d-m-Y H:i') . ($isPlanned ? ' (Planned)' : ' (Elapsed)');
-                    $label_class = ($statusLower === 'in progress' || $statusLower === 'in_progress')
+                    $label_class = ($statusLower === 'in progress')
                         ? 'label-warning'
                         : ($statusLower === 'incomplete' ? 'label-danger' : 'label-info');
 
@@ -377,21 +501,23 @@ class ToDoController extends Controller
 
                     return '<span class="estimated-time-label ' . $label_class . '" style="white-space:nowrap;" title="' . e($tooltip) . '">' . e($durText) . '</span>';
                 })
-                ->editColumn('status', function ($row) use ($task_statuses) {
-                    $html = '';
-                    if (! empty($task_statuses[$row->status])) {
-                        $bg_color = ! empty($this->status_colors[$row->status]) ? $this->status_colors[$row->status] : 'bg-gray';
+                ->editColumn('status', function ($row) {
+                    $mappedStatus = $this->mapProjectTaskStatusKey($row);
+                    $bg_color = ! empty($this->status_colors[$mappedStatus]) ? $this->status_colors[$mappedStatus] : 'bg-gray';
 
-                        $html = '<a href="#" class="change_status" data-status="'.$row->status.'" data-task_id="'.$row->id.'"><span class="label '.$bg_color.'"> '.$task_statuses[$row->status].'</span></a>';
-                    }
-
-                    return $html;
+                    return '<a href="#" class="change_status" data-status="'.$mappedStatus.'" data-task_id="'.$row->id.'"><span class="label '.$bg_color.'"> '.$mappedStatus.'</span></a>';
+                })
+                ->filterColumn('task', function ($query, $keyword) {
+                    $query->where('project_tasks.task_name', 'like', "%{$keyword}%");
+                })
+                ->filterColumn('description', function ($query, $keyword) {
+                    $query->where('project_tasks.remark', 'like', "%{$keyword}%");
                 })
                 ->editColumn('description', function ($row) {
-    return $row->description; // You can also sanitize if needed
-})
+                    return $row->remark;
+                })
                 ->removeColumn('id')
-               ->rawColumns(['task', 'action', 'status', 'description', 'date', 'end_date', 'estimated_time', 'project_name'])
+                ->rawColumns(['task', 'action', 'status', 'description', 'date', 'end_date', 'estimated_time', 'project_name'])
                 ->make(true);
         }
 
@@ -588,11 +714,20 @@ class ToDoController extends Controller
      */
     public function show($id)
     {
-        $business_id = request()->session()->get('user.business_id');
-        $is_todo_location_manager = $this->isTodoLocationManager((int) $business_id);
+        $business_id = (int) request()->session()->get('user.business_id');
         if (! (auth()->user()->can('superadmin') || $this->moduleUtil->hasThePermissionInSubscription($business_id, 'essentials_module'))) {
             abort(403, 'Unauthorized action.');
         }
+
+        $projectTask = ProjectTask::whereHas('project', function ($q) use ($business_id) {
+            $q->where('business_id', $business_id);
+        })->find($id);
+
+        if ($projectTask) {
+            return redirect()->to(url('/project-tasks/' . $projectTask->id));
+        }
+
+        $is_todo_location_manager = $this->isTodoLocationManager($business_id);
 
         try {
             $query = ToDo::where('business_id', $business_id)
@@ -964,6 +1099,81 @@ class ToDoController extends Controller
 
         if (request()->ajax()) {
             try {
+                if ($request->has('only_status')) {
+                    $projectTask = ProjectTask::whereHas('project', function ($q) use ($business_id) {
+                        $q->where('business_id', $business_id);
+                    })->with('project')->find($id);
+
+                    if ($projectTask) {
+                        $currentUser = auth()->user();
+                        $reqStatus = (string) $request->input('status', 'Incomplete');
+                        $project = $projectTask->project;
+                        $is_admin = $currentUser->can('superadmin') || $currentUser->hasRole('Admin#'.$business_id);
+                        $is_project_lead = $project && (int) $project->project_lead_id === (int) $currentUser->id;
+                        $is_observer = $project && $project->observers()->where('users.id', $currentUser->id)->exists();
+                        $can_manage_task = $is_admin || $is_project_lead || $is_observer;
+
+                        if ($reqStatus === 'Completed' && ! $can_manage_task) {
+                            $reqStatus = 'In review';
+                        }
+
+                        $prevStatus = class_exists(ProjectTaskStatusTimingUtil::class)
+                            ? ProjectTaskStatusTimingUtil::resolveWorkflowStatus($projectTask)
+                            : ($projectTask->status ? 'complete' : 'incomplete');
+
+                        $updateData = [];
+                        $hasTaskStatusText = Schema::hasColumn('project_tasks', 'task_status_text');
+                        if ($reqStatus === 'Completed') {
+                            $updateData['status'] = 1;
+                            $updateData['review_status'] = null;
+                            if ($hasTaskStatusText) {
+                                $updateData['task_status_text'] = 'complete';
+                            }
+                            if (empty($projectTask->end_date)) {
+                                $updateData['end_date'] = now();
+                            }
+                        } elseif ($reqStatus === 'In review') {
+                            $updateData['status'] = 0;
+                            $updateData['review_status'] = 'in_review';
+                            if ($hasTaskStatusText) {
+                                $updateData['task_status_text'] = 'in_review';
+                            }
+                        } elseif ($reqStatus === 'In progress') {
+                            $updateData['status'] = 0;
+                            $updateData['review_status'] = 'inprogress';
+                            if ($hasTaskStatusText) {
+                                $updateData['task_status_text'] = 'inprogress';
+                            }
+                        } else {
+                            $updateData['status'] = 0;
+                            $updateData['review_status'] = null;
+                            if ($hasTaskStatusText) {
+                                $updateData['task_status_text'] = 'incomplete';
+                            }
+                        }
+
+                        $projectTask->update($updateData);
+
+                        if (class_exists(ProjectTaskStatusTimingUtil::class) && ProjectTaskStatusTimingUtil::statusLogsTableReady()) {
+                            $newStatus = ProjectTaskStatusTimingUtil::resolveWorkflowStatus($projectTask->fresh());
+                            if ($prevStatus !== $newStatus) {
+                                ProjectTaskStatusLog::create([
+                                    'project_task_id' => (int) $projectTask->id,
+                                    'from_status' => $prevStatus,
+                                    'to_status' => $newStatus,
+                                    'changed_by' => (int) $currentUser->id,
+                                    'changed_at' => now(),
+                                ]);
+                            }
+                        }
+
+                        return [
+                            'success' => true,
+                            'msg' => __('lang_v1.success'),
+                        ];
+                    }
+                }
+
                 if (! $request->has('only_status')) {
                     $input = $request->only(
                         'task',
@@ -1104,6 +1314,23 @@ class ToDoController extends Controller
 
         if (request()->ajax()) {
             try {
+                $projectTask = ProjectTask::whereHas('project', function ($q) use ($business_id) {
+                    $q->where('business_id', $business_id);
+                })->find($id);
+
+                if ($projectTask) {
+                    $projectId = $projectTask->project_checklist_id;
+                    $projectTask->delete();
+                    if ($projectId && Schema::hasColumn('project_checklists', 'manual_status')) {
+                        \App\ProjectChecklist::syncProjectStatusById($projectId, false);
+                    }
+
+                    return [
+                        'success' => true,
+                        'msg' => __('lang_v1.success'),
+                    ];
+                }
+
                 $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
 
                 $todo = ToDo::where('business_id', $business_id);
@@ -1463,368 +1690,221 @@ class ToDoController extends Controller
      */
     public function getTaskStatusChartData(Request $request)
     {
-        $business_id = request()->session()->get('user.business_id');
-        $is_todo_location_manager = $this->isTodoLocationManager((int) $business_id);
-        
-        if (!(auth()->user()->can('superadmin') || $this->moduleUtil->hasThePermissionInSubscription($business_id, 'essentials_module'))) {
+        $business_id = (int) request()->session()->get('user.business_id');
+
+        if (! (auth()->user()->can('superadmin') || $this->moduleUtil->hasThePermissionInSubscription($business_id, 'essentials_module'))) {
             abort(403, 'Unauthorized action.');
         }
 
-        $auth_id = auth()->user()->id;
-        $currentUser = auth()->user();
-        $user_role_id = $currentUser->roleId;
+        $baseQuery = $this->buildProjectTasksBaseQuery($request, $business_id, true);
+        $hasTaskStatusText = Schema::hasColumn('project_tasks', 'task_status_text');
 
-        // Check if user is Superadmin or Admin
-        $is_admin_check = $this->commonUtil->is_admin($currentUser, $business_id);
-        $is_superadmin = auth()->user()->can('superadmin');
+        $rows = (clone $baseQuery)
+            ->select([
+                'project_tasks.id',
+                'project_tasks.status',
+                'project_tasks.review_status',
+                $hasTaskStatusText ? 'project_tasks.task_status_text' : DB::raw("'' as task_status_text"),
+            ])
+            ->get();
 
-        // Initialize variables for subadmin filtering
-        $admin_user_ids = [];
-        $permitted_locations = [];
-        
-        if ($user_role_id == 14 || $is_todo_location_manager) {
-            $admin_user_ids = $this->commonUtil->getAdminUserIds($business_id);
-            
-            // Re-fetch permitted locations similar to User model logic
-            $permitted_locations = $this->getTodoManagerLocations((int) $business_id);
-            if ($permitted_locations === 'all') {
-                $permitted_locations = \App\BusinessLocation::where('business_id', $business_id)->pluck('id')->all();
+        $counts = [
+            'Completed' => 0,
+            'In progress' => 0,
+            'Incomplete' => 0,
+        ];
+        $taskIdStatusMap = [];
+
+        foreach ($rows as $row) {
+            $mapped = $this->mapProjectTaskStatusKey($row);
+            if ($mapped === 'Completed') {
+                $bucket = 'Completed';
+            } elseif (in_array($mapped, ['In progress', 'In review', 'To be tested'], true)) {
+                $bucket = 'In progress';
+            } else {
+                $bucket = 'Incomplete';
             }
+            $counts[$bucket]++;
+            $taskIdStatusMap[(int) $row->id] = $bucket;
         }
 
-        // Base query for tasks
-        $query = ToDo::where('business_id', $business_id)
-            ->with(['users']);
+        $total_tasks = array_sum($counts);
+        $pie_data = [
+            [
+                'name' => 'Completed',
+                'value' => $counts['Completed'],
+                'percentage' => $total_tasks > 0 ? round(($counts['Completed'] / $total_tasks) * 100, 1) : 0,
+            ],
+            [
+                'name' => 'In Progress',
+                'value' => $counts['In progress'],
+                'percentage' => $total_tasks > 0 ? round(($counts['In progress'] / $total_tasks) * 100, 1) : 0,
+            ],
+            [
+                'name' => 'Incomplete',
+                'value' => $counts['Incomplete'],
+                'percentage' => $total_tasks > 0 ? round(($counts['Incomplete'] / $total_tasks) * 100, 1) : 0,
+            ],
+        ];
 
-        // ... (filters) ...
+        $employees = [];
+        $taskIds = array_keys($taskIdStatusMap);
+        if (! empty($taskIds)) {
+            $assignments = DB::table('project_task_user')
+                ->select('project_task_id', 'user_id')
+                ->whereIn('project_task_id', $taskIds)
+                ->union(
+                    DB::table('project_tasks')
+                        ->select('id as project_task_id', 'user_id')
+                        ->whereIn('id', $taskIds)
+                        ->whereNotNull('user_id')
+                );
 
-        // Apply role-based filtering (same logic as index method)
-        if ($is_superadmin || $is_admin_check) {
-            // Main Admin - See all tasks in the business
-        } elseif ($user_role_id == 14 || $is_todo_location_manager) {
-            // Sub-admin (Role ID 14) - Filter by permitted locations
-            if (!empty($permitted_locations)) {
-                $query->where(function($q) use ($permitted_locations, $auth_id) {
-                    // Logic 1: Tasks assigned to users in their permitted locations
-                    $q->whereHas('users', function ($sq) use ($permitted_locations) {
-                        $sq->whereIn('users.location_id', (array)$permitted_locations);
-                    });
-                    
-                    // Logic 2: Directly assigned to Ajay
-                    $q->orWhereHas('users', function ($sq) use ($auth_id) {
-                        $sq->where('users.id', $auth_id);
-                    })
-                    // Logic 3: Created by Ajay
-                    ->orWhere('essentials_to_dos.created_by', $auth_id);
-                });
+            $empRows = DB::query()
+                ->fromSub($assignments, 'tu')
+                ->join('users as u', 'tu.user_id', '=', 'u.id')
+                ->where('u.status', 'active')
+                ->where('u.allow_login', 1)
+                ->select([
+                    'tu.project_task_id',
+                    'u.id as user_id',
+                    DB::raw("CONCAT(COALESCE(u.surname, ''), ' ', COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, '')) as employee_name"),
+                ])
+                ->get();
 
-                // Rule 4 (STRICT): Hide any task that has ANY user from an UNAUTHORIZED location.
-                $query->whereDoesntHave('users', function($q) use ($permitted_locations, $admin_user_ids, $auth_id) {
-                    $q->whereNotIn('users.location_id', (array)$permitted_locations)
-                      ->whereNotIn('users.id', $admin_user_ids)
-                      ->where('users.id', '!=', $auth_id);
-                });
-            } else {
-                $query->whereHas('users', function ($q) use ($auth_id) {
-                    $q->where('user_id', $auth_id);
-                });
+            foreach ($empRows as $er) {
+                $empName = trim((string) $er->employee_name);
+                if ($empName === '') {
+                    continue;
+                }
+                if (! isset($employees[$empName])) {
+                    $employees[$empName] = [
+                        'name' => $empName,
+                        'user_id' => $er->user_id,
+                        'Completed' => 0,
+                        'In progress' => 0,
+                        'Incomplete' => 0,
+                        'total' => 0,
+                    ];
+                }
+                $bucket = $taskIdStatusMap[(int) $er->project_task_id] ?? 'Incomplete';
+                $employees[$empName][$bucket]++;
+                $employees[$empName]['total']++;
             }
-        } else {
-            // Other roles - Show only their own TODOs
-            $query->whereHas('users', function ($q) use ($auth_id) {
-                $q->where('user_id', $auth_id);
+
+            uasort($employees, function ($a, $b) {
+                return $b['total'] <=> $a['total'];
             });
         }
 
-        // Get overall status distribution
-        // Using a join for status distribution to match the strict filtering if needed, 
-        // but since we filtered the main $query object, we can continue using it for simple counts.
-        $status_distribution = $query->select('status', DB::raw('count(*) as count'))
-            ->groupBy('status')
-            ->get()
-            ->pluck('count', 'status')
-            ->toArray();
-
-        // Get status distribution by employee with same filters
-        $employee_query = DB::table('essentials_to_dos as td')
-            ->join('essentials_todos_users as tu', 'td.id', '=', 'tu.todo_id')
-            ->join('users as u', 'tu.user_id', '=', 'u.id')
-            ->where('td.business_id', $business_id)
-            ->where('u.status', 'active')
-            ->where('u.allow_login', 1);
-
-        // Apply role-based filtering to employee query (same as main query)
-        if ($user_role_id == 1) {
-            // Admin role - See all TODOs
-        } elseif ($user_role_id == 14 || $is_todo_location_manager) {
-            // Sub-admin role - Filter by location permissions and exclude admin users
-            // Variables already defined above
-            if (!empty($admin_user_ids)) {
-                $employee_query->whereNotIn('u.id', $admin_user_ids);
-            }
-            
-            if (!empty($permitted_locations)) {
-                $employee_query->whereIn('u.location_id', $permitted_locations);
-
-                // ALSO APPLY STRICT FILTER TO EMPLOYEE QUERY:
-                // Exclude tasks that are shared with unauthorized users
-                $employee_query->whereNotExists(function ($q) use ($permitted_locations, $admin_user_ids, $auth_id) {
-                    $q->select(DB::raw(1))
-                        ->from('essentials_todos_users as tu2')
-                        ->join('users as u2', 'tu2.user_id', '=', 'u2.id')
-                        ->whereRaw('tu2.todo_id = td.id')
-                        ->where(function($subq) use ($permitted_locations) {
-                            $subq->whereNotIn('u2.location_id', $permitted_locations)
-                                 ->orWhereNull('u2.location_id');
-                        })
-                        ->whereNotIn('u2.id', $admin_user_ids)
-                        ->where('u2.id', '!=', $auth_id);
-                });
-            } else {
-                $employee_query->where('tu.user_id', $auth_id);
-            }
-        } else {
-            // Other roles - Show only their own TODOs
-            $employee_query->where('tu.user_id', $auth_id);
-        }
-
-        // Apply same filters to employee query
-        if (!empty($request->priority)) {
-            $employee_query->where('td.priority', $request->priority);
-        }
-
-        if (!empty($request->status)) {
-            $employee_query->where('td.status', $request->status);
-        }
-
-        if (!empty($request->user_id)) {
-            $employee_query->where('tu.user_id', $request->user_id);
-        }
-
-        if (!empty($request->start_date) && !empty($request->end_date)) {
-            $employee_query->whereDate('td.date', '>=', $request->start_date)
-                           ->whereDate('td.date', '<=', $request->end_date);
-        }
-
-        $employee_status_data = $employee_query->select(
-                'u.id as user_id',
-                DB::raw("CONCAT(COALESCE(u.surname, ''), ' ', COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, '')) as employee_name"),
-                'td.status',
-                DB::raw('count(*) as count')
-            )
-            ->groupBy('u.id', 'employee_name', 'td.status')
-            ->get();
-
-        // Format data for charts
-        $task_statuses = ToDo::getTaskStatus();
-        
-        // Pie chart data
-        $pie_data = [];
-        $total_tasks = array_sum($status_distribution);
-        foreach ($task_statuses as $status_key => $status_label) {
-            $count = $status_distribution[$status_key] ?? 0;
-            $percentage = $total_tasks > 0 ? round(($count / $total_tasks) * 100, 1) : 0;
-            $pie_data[] = [
-                'name' => $status_label,
-                'value' => $count,
-                'percentage' => $percentage
-            ];
-        }
-
-        // Bar chart data by employee
-        $employees = [];
         $status_colors = [
             'Completed' => '#28a745',
-            'In progress' => '#17a2b8', 
-            'Incomplete' => '#dc3545'
+            'In progress' => '#17a2b8',
+            'Incomplete' => '#dc3545',
         ];
-
-        foreach ($employee_status_data as $row) {
-            $employee_name = trim($row->employee_name);
-            if (!isset($employees[$employee_name])) {
-                $employees[$employee_name] = [
-                    'name' => $employee_name,
-                    'user_id' => $row->user_id,
-                    'Completed' => 0,
-                    'In progress' => 0, 
-                    'Incomplete' => 0,
-                    'total' => 0
-                ];
-            }
-            $employees[$employee_name][$row->status] = $row->count;
-            $employees[$employee_name]['total'] += $row->count;
-        }
-
-        // Sort employees by total tasks descending
-        uasort($employees, function($a, $b) {
-            return $b['total'] <=> $a['total'];
-        });
-
-        // If no data exists, provide sample data structure
-        if ($total_tasks == 0) {
-            $pie_data = [
-                ['name' => 'Completed', 'value' => 0, 'percentage' => 0],
-                ['name' => 'In Progress', 'value' => 0, 'percentage' => 0],
-                ['name' => 'Incomplete', 'value' => 0, 'percentage' => 0]
-            ];
-            $employees = [];
-        }
 
         return response()->json([
             'pie_data' => $pie_data,
             'employee_data' => array_values($employees),
             'status_colors' => $status_colors,
-            'total_tasks' => $total_tasks
+            'total_tasks' => $total_tasks,
         ]);
     }
 
     /**
-     * Get calendar data for todo tasks
+     * Get calendar data for tasks (sourced exclusively from ProjectTask).
      *
      * @param  Request  $request
      * @return Response
      */
     public function getCalendarData(Request $request)
     {
-        $business_id = request()->session()->get('user.business_id');
-        $is_todo_location_manager = $this->isTodoLocationManager((int) $business_id);
-        
-        if (!(auth()->user()->can('superadmin') || $this->moduleUtil->hasThePermissionInSubscription($business_id, 'essentials_module'))) {
+        $business_id = (int) request()->session()->get('user.business_id');
+
+        if (! (auth()->user()->can('superadmin') || $this->moduleUtil->hasThePermissionInSubscription($business_id, 'essentials_module'))) {
             abort(403, 'Unauthorized action.');
         }
 
         $start_date = $request->get('start');
         $end_date = $request->get('end');
-        $user_id = $request->get('user_id');
 
+        $query = $this->buildProjectTasksBaseQuery($request, $business_id, false)
+            ->with(['users', 'assignedUser', 'project.createdBy'])
+            ->select('project_tasks.*');
+
+        if ($start_date && $end_date) {
+            $query->where(function ($q) use ($start_date, $end_date) {
+                $q->whereBetween('project_tasks.start_date', [$start_date, $end_date])
+                    ->orWhereBetween('project_tasks.end_date', [$start_date, $end_date]);
+            });
+        }
+
+        if ($request->filled('user_id')) {
+            $uid = (int) $request->get('user_id');
+            $query->where(function ($q) use ($uid) {
+                $q->where('project_tasks.user_id', $uid)
+                    ->orWhereHas('users', function ($sq) use ($uid) {
+                        $sq->where('users.id', $uid);
+                    });
+            });
+        }
+
+        $tasks = $query->get();
         $events = [];
 
-        // Base query for todos
-        $query = ToDo::where('business_id', $business_id)
-            ->with(['users', 'assigned_by']);
-
-        // Apply role-based filtering (same logic as index method)
-        $currentUser = auth()->user();
-        $user_role_id = $currentUser->roleId ?? 0;
-        $auth_id = auth()->user()->id;
-        
-        if ($user_role_id == 1) {
-            // Admin role - See all TODOs
-        } elseif ($user_role_id == 14 || $is_todo_location_manager) {
-            // Sub-admin role - Filter by location permissions
-            // Exclude admin users' data
-            $admin_user_ids = $this->commonUtil->getAdminUserIds($business_id);
-            
-            $permitted_locations = $this->getTodoManagerLocations((int) $business_id);
-            
-            if (!empty($permitted_locations)) {
-                // Filter TODOs to only show those assigned to users from permitted locations
-                // Exclude admin users
-                $query->whereHas('users', function ($q) use ($permitted_locations, $admin_user_ids) {
-                    $q->whereIn('location_id', $permitted_locations)
-                      ->whereNotIn('user_id', $admin_user_ids);
-                });
-            } else {
-                $query->whereHas('users', function ($q) use ($auth_id) {
-                    $q->where('user_id', $auth_id);
-                });
-            }
-        } else {
-            // Other roles - Show only their own TODOs
-            $query->whereHas('users', function ($q) use ($auth_id) {
-                $q->where('user_id', $auth_id);
-            });
-        }
-
-        // Filter by date range
-        if ($start_date && $end_date) {
-            $query->where(function($q) use ($start_date, $end_date) {
-                $q->whereBetween('date', [$start_date, $end_date])
-                  ->orWhereBetween('end_date', [$start_date, $end_date]);
-            });
-        }
-
-        // Filter by user if specified
-        if ($user_id) {
-            $query->whereHas('users', function ($q) use ($user_id) {
-                $q->where('user_id', $user_id);
-            });
-        }
-
-        $todos = $query->get();
-
-        foreach ($todos as $todo) {
-            $users = [];
-            foreach ($todo->users as $user) {
-                $users[] = $user->user_full_name;
+        foreach ($tasks as $pt) {
+            $assigned = $pt->users->isNotEmpty() ? $pt->users : ($pt->assignedUser ? collect([$pt->assignedUser]) : collect());
+            $userNames = [];
+            foreach ($assigned as $u) {
+                $userNames[] = $u->user_full_name;
             }
 
-            // Determine event color based on status
-            $color = '#007bff'; // default blue
-            switch ($todo->status) {
-                case 'Completed':
-                    $color = '#28a745'; // green
-                    break;
-                case 'In progress':
-                    $color = '#ffc107'; // yellow
-                    break;
-                case 'Incomplete':
-                    $color = '#dc3545'; // red
-                    break;
-                case 'on_hold':
-                    $color = '#6c757d'; // gray
-                    break;
-                default:
-                    $color = '#17a2b8'; // info blue
+            $mappedStatus = $this->mapProjectTaskStatusKey($pt);
+            $color = '#17a2b8';
+            if ($mappedStatus === 'Completed') {
+                $color = '#28a745';
+            } elseif ($mappedStatus === 'In progress') {
+                $color = '#ffc107';
+            } elseif ($mappedStatus === 'Incomplete') {
+                $color = '#dc3545';
             }
 
-            // Format start date (strip time component for all-day events)
-            $start_date = null;
-            if ($todo->date) {
-                // Extract just the date part, ignoring time
-                $date_str = is_string($todo->date) ? $todo->date : $todo->date->format('Y-m-d H:i:s');
-                $start_date = date('Y-m-d', strtotime($date_str));
+            $startDateVal = null;
+            if ($pt->start_date) {
+                $startDateVal = date('Y-m-d', strtotime((string) $pt->start_date));
+            } elseif ($pt->created_at) {
+                $startDateVal = date('Y-m-d', strtotime((string) $pt->created_at));
             }
-            
-            // Format end date - FullCalendar's end date is EXCLUSIVE (day after the event ends)
-            // So if task ends on Sept 6, we need to set end to Sept 7
-            $end_date = null;
-            if ($todo->end_date) {
-                // Extract just the date part, ignoring time
-                $end_date_str = is_string($todo->end_date) ? $todo->end_date : $todo->end_date->format('Y-m-d H:i:s');
-                $end_date_only = date('Y-m-d', strtotime($end_date_str));
-                // Add one day to make it exclusive for FullCalendar
-                $end_date = date('Y-m-d', strtotime($end_date_only . ' +1 day'));
-            } elseif ($start_date) {
-                // If no end date, set it to start + 1 day for single-day events
-                $end_date = date('Y-m-d', strtotime($start_date . ' +1 day'));
-            }
-            
-            // Create calendar event
-            $event = [
-                'id' => $todo->id,
-                'title' => $todo->task,
-                'start' => $start_date,
-                'end' => $end_date,
-                'allDay' => true, // Mark as all-day event for proper alignment
-                'color' => $color,
-                'url' => action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'show'], [$todo->id]),
-                'extendedProps' => [
-                    'description' => $todo->description,
-                    'priority' => $todo->priority,
-                    'status' => $todo->status,
-                    'assigned_to' => implode(', ', $users),
-                    'assigned_by' => $todo->assigned_by ? $todo->assigned_by->user_full_name : '',
-                    'task_id' => $todo->task_id,
-                    'estimated_hours' => $todo->estimated_hours,
-                    'start_date' => $todo->date ? date('Y-m-d', strtotime($todo->date)) : null,
-                    'end_date' => $todo->end_date ? date('Y-m-d', strtotime($todo->end_date)) : null
-                ]
-            ];
 
-            // Only add if start date exists
-            if ($event['start']) {
-                $events[] = $event;
+            $endDateVal = null;
+            if ($pt->end_date) {
+                $endDateOnly = date('Y-m-d', strtotime((string) $pt->end_date));
+                $endDateVal = date('Y-m-d', strtotime($endDateOnly . ' +1 day'));
+            } elseif ($startDateVal) {
+                $endDateVal = date('Y-m-d', strtotime($startDateVal . ' +1 day'));
+            }
+
+            if ($startDateVal) {
+                $events[] = [
+                    'id' => $pt->id,
+                    'title' => $pt->task_name,
+                    'start' => $startDateVal,
+                    'end' => $endDateVal,
+                    'allDay' => true,
+                    'color' => $color,
+                    'url' => url('/project-tasks/' . $pt->id),
+                    'extendedProps' => [
+                        'description' => $pt->remark,
+                        'priority' => $pt->priority,
+                        'status' => $mappedStatus,
+                        'assigned_to' => implode(', ', array_filter($userNames)),
+                        'assigned_by' => ($pt->project && $pt->project->createdBy) ? $pt->project->createdBy->user_full_name : '',
+                        'task_id' => $pt->task_code,
+                        'estimated_hours' => null,
+                        'start_date' => $pt->start_date ? date('Y-m-d', strtotime((string) $pt->start_date)) : null,
+                        'end_date' => $pt->end_date ? date('Y-m-d', strtotime((string) $pt->end_date)) : null,
+                    ],
+                ];
             }
         }
 

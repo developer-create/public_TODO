@@ -92,31 +92,6 @@ class EodPerformanceUtil
                 : null;
         }
 
-        $tasks_completed_count = 0;
-        if (class_exists(ProjectTask::class)) {
-            $hasTaskStatusText = Schema::hasColumn('project_tasks', 'task_status_text');
-            $tasks_completed_count = ProjectTask::whereHas('project', function ($pq) use ($business_id) {
-                    $pq->where('business_id', $business_id);
-                })
-                ->where(function ($q) use ($user_id) {
-                    $q->where('user_id', $user_id)
-                        ->orWhereHas('users', function ($uq) use ($user_id) {
-                            $uq->where('users.id', $user_id);
-                        });
-                })
-                ->where(function ($q) use ($hasTaskStatusText) {
-                    $q->whereIn('status', [1, '1', 'completed', 'Completed']);
-                    if ($hasTaskStatusText) {
-                        $q->orWhere('task_status_text', 'complete');
-                    }
-                })
-                ->where(function ($q) use ($date_str) {
-                    $q->whereDate('end_date', $date_str)
-                        ->orWhereDate('updated_at', $date_str);
-                })
-                ->count();
-        }
-
         $attendance = EssentialsAttendance::where('business_id', $business_id)
             ->where('user_id', $user_id)
             ->whereDate('clock_in_time', $date_str)
@@ -219,10 +194,10 @@ class EodPerformanceUtil
             }
         }
 
-        if ($has_manual_dwr && is_array($daily_work_report['detailed_tasks'] ?? null)) {
-            $manual_completed = self::countCompletedDetailedTasks($daily_work_report['detailed_tasks']);
-            $tasks_completed_count = max($tasks_completed_count, $manual_completed);
-        }
+        // Derive completed tasks count directly from the report's ProjectTask + manual rows so Summary Table and Report Rows always match.
+        $tasks_completed_count = self::countCompletedDetailedTasks(
+            is_array($daily_work_report['detailed_tasks'] ?? null) ? $daily_work_report['detailed_tasks'] : []
+        );
 
         // Merge user-entered workspace sections (3-7) into auto-generated report so task updates don't wipe them
         if (! $has_manual_dwr && is_array($existing_sections)) {
@@ -288,7 +263,7 @@ class EodPerformanceUtil
                 continue;
             }
             $status = strtolower(trim((string) ($row['status'] ?? '')));
-            if ($status !== '' && preg_match('/(in[\s_-]*progress|pending|incomplete|open|not[\s_-]*started|on[\s_-]*hold|blocked|cancel)/i', $status)) {
+            if ($status === '' || ! preg_match('/^(complete|completed|done|100%\s*done)$/i', $status)) {
                 continue;
             }
             $count++;

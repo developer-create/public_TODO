@@ -120,11 +120,8 @@ class ProjectTask extends Model
             }
         });
 
-        // When a project task is created, create corresponding todo and sync parent project status
+        // ProjectTask is the single source of truth; do not create duplicate ToDo entries.
         static::created(function ($projectTask) {
-            if (!static::$syncing && $projectTask->project_checklist_id && !$projectTask->todo_id) {
-                $projectTask->createTodoFromTask();
-            }
             if ($projectTask->project_checklist_id) {
                 \App\ProjectChecklist::syncProjectStatusById($projectTask->project_checklist_id, true);
                 $proj = \App\ProjectChecklist::find($projectTask->project_checklist_id);
@@ -140,17 +137,15 @@ class ProjectTask extends Model
                         url('/project-checklists/' . $proj->id),
                         'fas fa-plus-circle bg-blue',
                         'task',
-                        auth()->id()
+                        auth()->id(),
+                        ['project_task_id' => (int) $projectTask->id]
                     );
                 }
             }
         });
 
-        // When a project task is updated, sync back to todo if linked and sync parent project status
+        // When a project task is updated, sync parent project status (no ToDo duplication).
         static::updated(function ($projectTask) {
-            if (!static::$syncing && $projectTask->todo) {
-                $projectTask->syncToTodo();
-            }
             if ($projectTask->project_checklist_id && ($projectTask->wasChanged('status') || $projectTask->wasChanged('project_checklist_id'))) {
                 \App\ProjectChecklist::syncProjectStatusById($projectTask->project_checklist_id, false);
                 if ($projectTask->wasChanged('status')) {
@@ -168,7 +163,8 @@ class ProjectTask extends Model
                             url('/project-checklists/' . $proj->id),
                             $projectTask->status ? 'fas fa-check bg-green' : 'fas fa-undo bg-yellow',
                             'task',
-                            auth()->id()
+                            auth()->id(),
+                            ['project_task_id' => (int) $projectTask->id]
                         );
                     }
                 }
@@ -181,8 +177,13 @@ class ProjectTask extends Model
             }
         });
 
-        // When a project task is deleted, re-evaluate parent project status
+        // When a project task is deleted, clean up any legacy linked todo and re-evaluate parent project status
         static::deleted(function ($projectTask) {
+            if (! empty($projectTask->todo_id)) {
+                ToDo::withoutEvents(function () use ($projectTask) {
+                    ToDo::where('id', $projectTask->todo_id)->delete();
+                });
+            }
             if ($projectTask->project_checklist_id) {
                 \App\ProjectChecklist::syncProjectStatusById($projectTask->project_checklist_id, false);
             }

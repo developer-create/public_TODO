@@ -127,11 +127,13 @@ class KraKpiController extends Controller
                 ->get()
                 ->keyBy('id');
 
-            $team_eods = EssentialsEodReport::where('business_id', $business_id)
-                ->whereIn('user_id', ! empty($team_user_ids) ? $team_user_ids : [0])
-                ->whereDate('report_date', $date_obj->toDateString())
-                ->get()
-                ->keyBy('user_id');
+            $team_eods = collect();
+            foreach ($team_users as $tu) {
+                $team_eods->put(
+                    $tu->id,
+                    $this->eodUtil->recalculateUserEod((int) $business_id, (int) $tu->id, $date_obj, $tu)
+                );
+            }
 
             $team_logs_by_user = EssentialsKpiDailyLog::with('kraKpi')
                 ->where('business_id', $business_id)

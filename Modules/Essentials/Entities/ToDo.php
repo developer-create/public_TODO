@@ -102,24 +102,11 @@ class ToDo extends Model
     {
         parent::boot();
 
-        // When a todo is created, create corresponding project task
-        static::created(function ($todo) {
-            if ($todo->project_checklist_id) {
-                $todo->syncToProjectTask();
-            }
-        });
-
-        // When a todo is updated, update corresponding project task
-        static::updated(function ($todo) {
-            if (!static::$syncing && $todo->project_checklist_id && $todo->projectTask) {
-                $todo->syncToProjectTask();
-            }
-        });
-
-        // When a todo is deleted, delete corresponding project task
+        // ProjectTask is the single source of truth; ToDo no longer creates or overwrites ProjectTask rows.
         static::deleting(function ($todo) {
             if ($todo->projectTask) {
-                $todo->projectTask->delete();
+                $todo->projectTask->todo_id = null;
+                $todo->projectTask->saveQuietly();
             }
         });
     }

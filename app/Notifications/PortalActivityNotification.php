@@ -13,14 +13,14 @@ class PortalActivityNotification extends Notification
 
     protected array $payload;
 
-    public function __construct(string $msg, string $link = '#', string $iconClass = 'fas fa-bell bg-blue', string $category = 'general')
+    public function __construct(string $msg, string $link = '#', string $iconClass = 'fas fa-bell bg-blue', string $category = 'general', array $extraData = [])
     {
-        $this->payload = [
+        $this->payload = array_merge([
             'msg' => $msg,
             'link' => $link,
             'icon_class' => $iconClass,
             'category' => $category,
-        ];
+        ], $extraData);
     }
 
     public function via($notifiable): array
@@ -41,7 +41,7 @@ class PortalActivityNotification extends Notification
     /**
      * Convenience helper to safely notify one or more user IDs (excluding optional actor ID).
      */
-    public static function sendToUsers($userIds, string $msg, string $link = '#', string $iconClass = 'fas fa-bell bg-blue', string $category = 'general', ?int $excludeUserId = null): void
+    public static function sendToUsers($userIds, string $msg, string $link = '#', string $iconClass = 'fas fa-bell bg-blue', string $category = 'general', ?int $excludeUserId = null, array $extraData = []): void
     {
         try {
             $ids = array_values(array_unique(array_filter(array_map('intval', (array) $userIds), function ($id) use ($excludeUserId) {
@@ -61,7 +61,7 @@ class PortalActivityNotification extends Notification
                 return;
             }
 
-            NotificationFacade::send($users, new self($msg, $link, $iconClass, $category));
+            NotificationFacade::send($users, new self($msg, $link, $iconClass, $category, $extraData));
         } catch (\Throwable $e) {
             \Log::warning('PortalActivityNotification failed: ' . $e->getMessage());
         }

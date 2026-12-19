@@ -613,17 +613,30 @@ class DashboardController extends Controller
             ];
         }
 
-        // 18. Admin Requests Status
+        // 18. Admin Requests Status (sourced from Project Tasks)
         $admin_requests = ['closed' => 0, 'in_progress' => 0, 'pending' => 0, 'total' => 0];
-        if (\Illuminate\Support\Facades\Schema::hasTable('essentials_to_dos')) {
-            $todos = DB::table('essentials_to_dos')->where('business_id', $business_id)->get();
-            foreach ($todos as $td) {
-                $st = strtolower($td->status ?? '');
-                if (in_array($st, ['completed', 'closed'])) $admin_requests['closed']++;
-                elseif (in_array($st, ['in_progress', 'ongoing'])) $admin_requests['in_progress']++;
-                else $admin_requests['pending']++;
+        if (\Illuminate\Support\Facades\Schema::hasTable('project_tasks')) {
+            $hasTaskStatusText = \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'task_status_text');
+            $ptCols = ['pt.status', 'pt.review_status'];
+            if ($hasTaskStatusText) {
+                $ptCols[] = 'pt.task_status_text';
             }
-            $admin_requests['total'] = count($todos);
+            $projectTasks = DB::table('project_tasks as pt')
+                ->join('project_checklists as pc', 'pt.project_checklist_id', '=', 'pc.id')
+                ->where('pc.business_id', $business_id)
+                ->select($ptCols)
+                ->get();
+            foreach ($projectTasks as $pt) {
+                $st = strtolower(trim((string) ($pt->task_status_text ?? $pt->review_status ?? '')));
+                if ((int) ($pt->status ?? 0) === 1 || $st === 'complete') {
+                    $admin_requests['closed']++;
+                } elseif (in_array($st, ['inprogress', 'in_progress', 'in_review', 'to_be_tested', 'ongoing'], true)) {
+                    $admin_requests['in_progress']++;
+                } else {
+                    $admin_requests['pending']++;
+                }
+            }
+            $admin_requests['total'] = count($projectTasks);
         }
 
         // 19. Pending Approvals List (Active employees only)

@@ -791,23 +791,24 @@ class DataController extends Controller
     {
         $events = [];
         if (in_array('todo', $data['events'])) {
-            $todos = ToDo::where('business_id', $data['business_id'])
-                            ->with(['users'])
-                            ->where(function ($query) use ($data) {
-                                $query->where('created_by', $data['user_id'])
-                                    ->orWhereHas('users', function ($q) use ($data) {
-                                        $q->where('user_id', $data['user_id']);
-                                    });
-                            })
-                            ->whereBetween(DB::raw('date(date)'), [$data['start_date'], $data['end_date']])
-                            ->get();
+            $projectTasks = \App\ProjectTask::whereHas('project', function ($pq) use ($data) {
+                $pq->where('business_id', $data['business_id']);
+            })
+                ->where(function ($query) use ($data) {
+                    $query->where('user_id', $data['user_id'])
+                        ->orWhereHas('users', function ($q) use ($data) {
+                            $q->where('users.id', $data['user_id']);
+                        });
+                })
+                ->whereBetween(DB::raw('date(start_date)'), [$data['start_date'], $data['end_date']])
+                ->get();
 
-            foreach ($todos as $todo) {
+            foreach ($projectTasks as $pt) {
                 $events[] = [
-                    'title' => $todo->task,
-                    'start' => $todo->date,
-                    'end' => $todo->end_date,
-                    'url' => action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'index']),
+                    'title' => $pt->task_name,
+                    'start' => $pt->start_date,
+                    'end' => $pt->end_date,
+                    'url' => url('/project-tasks/' . $pt->id),
                     'backgroundColor' => '#33006F',
                     'borderColor' => '#33006F',
                     'event_type' => 'todo',
