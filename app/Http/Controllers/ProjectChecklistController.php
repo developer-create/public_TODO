@@ -1289,7 +1289,11 @@ class ProjectChecklistController extends Controller
             $has_review_status_column = Schema::hasColumn('project_tasks', 'review_status');
             $has_task_status_text_column = Schema::hasColumn('project_tasks', 'task_status_text');
             $has_due_date_column = Schema::hasColumn('project_tasks', 'due_date');
+            $has_description_column = Schema::hasColumn('project_tasks', 'description');
             $task_select_columns = ['project_tasks.id', 'task_name', 'project_tasks.status', 'project_tasks.priority', 'project_tasks.task_template', 'project_tasks.task_template_fields', 'remark', 'project_tasks.start_date', 'project_tasks.end_date', 'user_id', 'project_tasks.created_at', 'project_tasks.updated_at', 'project_tasks.file_path'];
+            if ($has_description_column) {
+                $task_select_columns[] = 'project_tasks.description';
+            }
             if ($has_review_status_column) {
                 $task_select_columns[] = 'project_tasks.review_status';
             }
@@ -1308,9 +1312,12 @@ class ProjectChecklistController extends Controller
 
             $search_value = trim((string) request()->input('search_value', ''));
             if ($search_value !== '') {
-                $tasks->where(function ($q) use ($search_value) {
+                $tasks->where(function ($q) use ($search_value, $has_description_column) {
                     $q->where('project_tasks.task_name', 'like', '%' . $search_value . '%')
                         ->orWhere('project_tasks.remark', 'like', '%' . $search_value . '%');
+                    if ($has_description_column) {
+                        $q->orWhere('project_tasks.description', 'like', '%' . $search_value . '%');
+                    }
                 });
             }
 
@@ -1583,7 +1590,7 @@ class ProjectChecklistController extends Controller
                     return '<button type="button" class="btn btn-xs btn-warning view-task-status-timing-btn" data-task-id="' . $row->id . '" data-task-name="' . htmlspecialchars($row->task_name, ENT_QUOTES, 'UTF-8') . '">'
                         . '<i class="fa fa-clock-o"></i> ' . __('View') . '</button>';
                 })
-                ->addColumn('action', function ($row) use ($is_admin, $is_project_lead, $has_due_date_column) {
+                ->addColumn('action', function ($row) use ($is_admin, $is_project_lead, $has_due_date_column, $has_description_column) {
                     $viewUrl = action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$row->id]);
                     $buttons = '<a href="' . $viewUrl . '" class="btn btn-xs btn-default task-view-btn" title="' . e(__('Task view')) . '">
                                 <i class="fa fa-eye"></i> ' . __('View') . '
@@ -1597,6 +1604,7 @@ class ProjectChecklistController extends Controller
                         $buttons .= ' <button class="btn btn-xs btn-primary edit-task-btn" 
                             data-task-id="' . $row->id . '"
                             data-task-name="' . htmlspecialchars($row->task_name) . '"
+                            data-description="' . ($has_description_column ? htmlspecialchars((string) ($row->description ?? '')) : '') . '"
                             data-remark="' . htmlspecialchars(strip_tags($row->remark)) . '"
                             data-status="' . ($row->status ? 1 : 0) . '"
                             data-priority="' . e($row->priority ?: 'medium') . '"
@@ -2624,6 +2632,9 @@ class ProjectChecklistController extends Controller
 
         try {
             $input = $request->only(['task_name', 'status', 'remark', 'start_date', 'end_date', 'user_id', 'priority', 'task_category', 'task_template']);
+            if (Schema::hasColumn('project_tasks', 'description') && $request->has('description')) {
+                $input['description'] = $request->input('description');
+            }
             if (Schema::hasColumn('project_tasks', 'kra_kpi_id') && $request->filled('kra_kpi_id')) {
                 $input['kra_kpi_id'] = (int) $request->input('kra_kpi_id');
             }
@@ -2890,9 +2901,12 @@ class ProjectChecklistController extends Controller
             if (isset($input['status']) && (int) $input['status'] === 1 && ! $request->filled('end_date')) {
                 $input['end_date'] = now();
             }
-            // remark can be empty string intentionally
+            // remark and description can be empty string intentionally
             if ($request->has('remark')) {
                 $input['remark'] = $request->input('remark');
+            }
+            if (Schema::hasColumn('project_tasks', 'description') && $request->has('description')) {
+                $input['description'] = $request->input('description');
             }
             // Handle start_date and end_date
             if ($request->has('start_date') && $request->filled('start_date')) {

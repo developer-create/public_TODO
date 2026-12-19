@@ -298,12 +298,12 @@ class ToDoController extends Controller
         $priorities = ToDo::getTaskPriorities();
 
         if (request()->ajax()) {
+            $hasDescriptionCol = Schema::hasColumn('project_tasks', 'description');
             $tasks = $this->buildProjectTasksBaseQuery($request, $business_id, true)
-                ->with(['users.department', 'assignedUser.department', 'project.createdBy'])
+                ->with(['users.department', 'assignedUser.department', 'project.createdBy', 'todo'])
                 ->select([
                     'project_tasks.*',
                     'project_tasks.task_name as task',
-                    'project_tasks.remark as description',
                     'project_tasks.start_date as date',
                     'pc.project_name as project_name',
                 ]);
@@ -510,10 +510,28 @@ class ToDoController extends Controller
                 ->filterColumn('task', function ($query, $keyword) {
                     $query->where('project_tasks.task_name', 'like', "%{$keyword}%");
                 })
-                ->filterColumn('description', function ($query, $keyword) {
-                    $query->where('project_tasks.remark', 'like', "%{$keyword}%");
+                ->filterColumn('description', function ($query, $keyword) use ($hasDescriptionCol) {
+                    $query->where(function ($q) use ($keyword, $hasDescriptionCol) {
+                        $q->where('project_tasks.remark', 'like', "%{$keyword}%");
+                        if ($hasDescriptionCol) {
+                            $q->orWhere('project_tasks.description', 'like', "%{$keyword}%");
+                        }
+                    });
                 })
-                ->editColumn('description', function ($row) {
+                ->editColumn('description', function ($row) use ($hasDescriptionCol) {
+                    $todoDesc = ($row->todo && ! empty($row->todo->description)) ? trim((string) $row->todo->description) : '';
+                    $ptDesc = $hasDescriptionCol ? trim((string) ($row->description ?? '')) : '';
+                    $renderPtDesc = $ptDesc !== '' ? ($ptDesc !== strip_tags($ptDesc) ? $ptDesc : nl2br(e($ptDesc))) : '';
+                    if ($todoDesc !== '' && $ptDesc !== '' && mb_strtolower(strip_tags($todoDesc)) !== mb_strtolower(strip_tags($ptDesc))) {
+                        return $todoDesc . '<hr style="margin:4px 0;">' . $renderPtDesc;
+                    }
+                    if ($todoDesc !== '') {
+                        return $todoDesc;
+                    }
+                    if ($ptDesc !== '') {
+                        return $renderPtDesc;
+                    }
+
                     return $row->remark;
                 })
                 ->removeColumn('id')

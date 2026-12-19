@@ -498,6 +498,11 @@
                     <table class="table table-bordered table-condensed task-detail-table" style="margin-bottom: 0;">
                         <tbody>
                             <tr>
+                                <th style="width: 20%;">@lang('Description')</th>
+                                @php $taskDescVal = (string) ($task->description ?? ''); @endphp
+                                <td>{!! $taskDescVal !== strip_tags($taskDescVal) ? $taskDescVal : nl2br(e($taskDescVal)) !!}</td>
+                            </tr>
+                            <tr>
                                 <th style="width: 20%;">
                                     @if(($task->task_template ?? '') === 'Video editor')
                                         @lang('Remark') / video editing direction

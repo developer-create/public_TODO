@@ -436,7 +436,8 @@ class EodPerformanceUtil
 
             // Populate Actual Work Done with:
             // 1) Old linked To-Do description box data (if present)
-            // 2) New task comments added line by line (preferring comments on report date, else all comments on the task)
+            // 2) Project Task description box data below To-Do description (or on its own if no To-Do description)
+            // 3) New task comments added line by line (preferring comments on report date, else all comments on the task)
             $actual_parts = [];
 
             $todo_desc_text = ($pt->relationLoaded('todo') && $pt->todo && ! empty($pt->todo->description))
@@ -444,6 +445,11 @@ class EodPerformanceUtil
                 : '';
             if ($todo_desc_text !== '') {
                 $actual_parts[] = '• '.str_replace("\n", "\n  ", $todo_desc_text);
+            }
+
+            $pt_desc_text = ! empty($pt->description) ? $cleanText($pt->description) : '';
+            if ($pt_desc_text !== '' && ($todo_desc_text === '' || mb_strtolower($pt_desc_text) !== mb_strtolower($todo_desc_text))) {
+                $actual_parts[] = '• '.str_replace("\n", "\n  ", $pt_desc_text);
             }
 
             $task_comments = $pt->relationLoaded('comments') ? $pt->comments : collect();
@@ -474,10 +480,10 @@ class EodPerformanceUtil
                 ? implode("\n", $actual_parts)
                 : ($task_remark_text !== '' ? $task_remark_text : (string) $pt->task_name);
 
-            // Do not duplicate old To-Do description data into the Remarks column
-            $report_remark = ($todo_desc_text !== '' && $task_remark_text !== '' && mb_strtolower($task_remark_text) === mb_strtolower($todo_desc_text))
-                ? ''
-                : $task_remark_text;
+            // Do not duplicate old To-Do description or Project Task description into the Remarks column
+            $matchesTodoDesc = ($todo_desc_text !== '' && $task_remark_text !== '' && mb_strtolower($task_remark_text) === mb_strtolower($todo_desc_text));
+            $matchesPtDesc = ($pt_desc_text !== '' && $task_remark_text !== '' && mb_strtolower($task_remark_text) === mb_strtolower($pt_desc_text));
+            $report_remark = ($matchesTodoDesc || $matchesPtDesc) ? '' : $task_remark_text;
 
             $detailed_tasks[] = [
                 'sr_no' => $sr++,
