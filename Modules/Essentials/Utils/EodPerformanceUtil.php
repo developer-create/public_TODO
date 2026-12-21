@@ -472,7 +472,7 @@ class EodPerformanceUtil
             $task_remark_text = ! empty($pt->remark) ? $cleanText($pt->remark) : '';
             $actual_work_done = ! empty($actual_parts)
                 ? implode("\n", $actual_parts)
-                : ($task_remark_text !== '' ? $task_remark_text : (string) $pt->task_name);
+                : (string) $pt->task_name;
 
             // Do not duplicate old To-Do description data into the Remarks column
             $report_remark = ($todo_desc_text !== '' && $task_remark_text !== '' && mb_strtolower($task_remark_text) === mb_strtolower($todo_desc_text))
