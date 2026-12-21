@@ -234,29 +234,28 @@ class AdminSidebarMenu
             }
 
             // Projects & Tasks
-            if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create') || auth()->user()->can('project_task.view') || auth()->user()->can('project_task.create')) {
+            if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create')) {
                 $menu->dropdown(
                     __('Projects'),
                     function ($sub) {
-                        if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create')) {
-                            $sub->url(
-                                action([\App\Http\Controllers\ProjectChecklistController::class, 'dashboard']),
-                                __('Project Dashboard'),
-                                ['icon' => 'fa fas fa-chart-pie', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == 'dashboard']
-                            );
-                            $sub->url(
-                                action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
-                                __('Project Checklist'),
-                                ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == null]
-                            );
-                        }
-                        if (auth()->user()->can('project_task.view') || auth()->user()->can('project_task.create')) {
-                            $sub->url(
-                                action([\App\Http\Controllers\ProjectChecklistController::class, 'tasksIndex']),
-                                __('Tasks'),
-                                ['icon' => 'fa fas fa-tasks', 'active' => request()->segment(1) == 'project-tasks']
-                            );
-                        }
+                        $sub->url(
+                            action([\App\Http\Controllers\ProjectChecklistController::class, 'dashboard']),
+                            __('Project Dashboard'),
+                            ['icon' => 'fa fas fa-chart-pie', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == 'dashboard']
+                        );
+                        $sub->url(
+                            action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
+                            __('Project Checklist'),
+                            ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == null]
+                        );
+                        // Temporarily hidden from Projects sidebar dropdown per user request; restore by uncommenting.
+                        // if (auth()->user()->can('project_task.view') || auth()->user()->can('project_task.create')) {
+                        //     $sub->url(
+                        //         action([\App\Http\Controllers\ProjectChecklistController::class, 'tasksIndex']),
+                        //         __('Tasks'),
+                        //         ['icon' => 'fa fas fa-tasks', 'active' => request()->segment(1) == 'project-tasks']
+                        //     );
+                        // }
                     },
                     ['icon' => 'fa fas fa-check-square', 'id' => 'projects_menu']
                 )->order(46);
