@@ -80,6 +80,11 @@ class PermissionsTableSeeder extends Seeder
             ['name' => 'project_checklist.update'],
             ['name' => 'project_checklist.delete'],
 
+            ['name' => 'project_task.view'],
+            ['name' => 'project_task.create'],
+            ['name' => 'project_task.update'],
+            ['name' => 'project_task.delete'],
+
             ['name' => 'category.view'],
             ['name' => 'category.create'],
             ['name' => 'category.update'],

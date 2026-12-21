@@ -661,9 +661,11 @@
                     <a href="{{ route('project-checklists.single-export-excel', $project->id) }}" class="btn btn-success btn-sm" style="margin-right: 6px;">
                         <i class="fa fa-download"></i> @lang('Download Project Checklist')
                     </a>
+                    @can('project_task.create')
                     <button type="button" class="btn add-task-action-btn" data-toggle="modal" data-target="#addTaskModal">
                         <i class="fa fa-plus"></i> @lang('Add Task')
                     </button>
+                    @endcan
                 @endslot
 
                 <!-- Range Controls -->
@@ -1250,6 +1252,7 @@
     </div>
 </div>
 
+@can('project_task.create')
 <!-- Add Task Modal -->
 <div class="modal fade" id="addTaskModal" tabindex="-1" role="dialog" aria-labelledby="addTaskModalLabel">
     <div class="modal-dialog" role="document">
@@ -1273,10 +1276,6 @@
                     <div class="form-group">
                         {!! Form::label('task_name', __('Task Name') . ':*') !!}
                         {!! Form::text('task_name', null, ['class' => 'form-control', 'required', 'placeholder' => __('Enter task name')]) !!}
-                    </div>
-                    <div class="form-group">
-                        {!! Form::label('task_description', __('Description') . ':') !!}
-                        {!! Form::textarea('description', null, ['class' => 'form-control', 'rows' => 3, 'id' => 'task_description', 'placeholder' => __('Enter task description')]) !!}
                     </div>
                     <div class="form-group">
                         {!! Form::label('task_category', __('Task Category')) !!}
@@ -1509,7 +1508,9 @@
         </div>
     </div>
 </div>
+@endcan
 
+@can('project_task.update')
 <!-- Edit Task Modal -->
 <div class="modal fade" id="editTaskModal" tabindex="-1" role="dialog" aria-labelledby="editTaskModalLabel">
     <div class="modal-dialog" role="document">
@@ -1525,10 +1526,6 @@
                     <div class="form-group">
                         <label for="edit_task_name">@lang('Task Name')</label>
                         <input type="text" class="form-control" name="task_name" id="edit_task_name" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="edit_task_description">@lang('Description')</label>
-                        <textarea class="form-control" name="description" id="edit_task_description" rows="3" placeholder="@lang('Enter task description')"></textarea>
                     </div>
 
                     <div class="row">
@@ -1761,6 +1758,7 @@
         </div>
     </div>
 </div>
+@endcan
 
 <!-- Task status timing modal -->
 <div class="modal fade" id="taskStatusTimingModal" tabindex="-1" role="dialog" aria-labelledby="taskStatusTimingModalLabel">
@@ -1985,7 +1983,6 @@
         // Set all form values
         $('#edit_task_id').val(taskData.id);
         $('#edit_task_name').val(taskData.name);
-        $('#edit_task_description').val(taskData.description || '');
         $('#edit_task_remark').val(taskData.remark);
         $('#edit_start_date').val(taskData.start_date);
         $('#edit_end_date').val(taskData.end_date);
@@ -2053,9 +2050,6 @@
             
             var data = {
                 task_name: $('#edit_task_name').val(),
-                description: (typeof tinymce !== 'undefined' && tinymce.get('edit_task_description'))
-                    ? tinymce.get('edit_task_description').getContent()
-                    : $('#edit_task_description').val(),
                 remark: $('#edit_task_remark').val(),
                 start_date: startDate,
                 end_date: endDate,
@@ -2592,11 +2586,6 @@
             var taskId = $b.data('taskId');
             $('#edit_task_id').val(taskId);
             $('#edit_task_name').val($b.data('taskName'));
-            var editDescVal = $b.data('description') || '';
-            $('#edit_task_description').val(editDescVal);
-            if (typeof tinymce !== 'undefined' && tinymce.get('edit_task_description')) {
-                tinymce.get('edit_task_description').setContent(editDescVal);
-            }
             $('#edit_task_remark').val($b.data('remark'));
             $('#edit_priority').val($b.data('priority') || 'medium');
             $('#edit_task_template').val($b.data('taskTemplate') || '');
@@ -3057,18 +3046,9 @@
             syncTaskDeptAndKrasFromAssignedUsers();
             toggleTaskTemplateDropdown();
             toggleAddTemplateFields();
-            if (typeof tinymce !== 'undefined') {
-                tinymce.remove('textarea#task_description');
-                tinymce.init({
-                    selector: 'textarea#task_description',
-                });
-            }
         });
 
         $('#addTaskModal').on('hidden.bs.modal', function() {
-            if (typeof tinymce !== 'undefined') {
-                tinymce.remove('textarea#task_description');
-            }
             destroyAddTaskModalSelects();
         });
 
@@ -3087,23 +3067,9 @@
             initTaskDateTimePickers();
             initEditTaskModalSelects();
             toggleEditTemplateFields();
-            if (typeof tinymce !== 'undefined') {
-                tinymce.remove('textarea#edit_task_description');
-                tinymce.init({
-                    selector: 'textarea#edit_task_description',
-                    setup: function(editor) {
-                        editor.on('init', function() {
-                            editor.setContent($('#edit_task_description').val() || '');
-                        });
-                    }
-                });
-            }
         });
 
         $('#editTaskModal').on('hidden.bs.modal', function() {
-            if (typeof tinymce !== 'undefined') {
-                tinymce.remove('textarea#edit_task_description');
-            }
             destroyEditTaskModalSelects();
             toggleTaskFormSaving('edit', false);
         });
@@ -3145,9 +3111,6 @@
             var executeAddTask = function() {
                 if (form.data('submitting')) {
                     return;
-                }
-                if (typeof tinymce !== 'undefined') {
-                    tinymce.triggerSave();
                 }
                 toggleTaskFormSaving('add', true);
                 var formData = new FormData(form[0]);
@@ -3195,9 +3158,6 @@
                             toastr.success(response.msg);
                             $('#addTaskModal').modal('hide');
                             form[0].reset();
-                            if (typeof tinymce !== 'undefined' && tinymce.get('task_description')) {
-                                tinymce.get('task_description').setContent('');
-                            }
                             // Reset select2
                             $('#addTaskModal #task_user_ids, #addTaskModal #task_tag_names').val(null).trigger('change');
                             destroyAddTaskModalSelects();

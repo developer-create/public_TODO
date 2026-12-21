@@ -261,7 +261,7 @@
         $activeTemplateLabels = $videoTemplateLabels;
         $activeTemplateInputNames = $videoTemplateInputNames;
     }
-    $canEditTemplateFields = auth()->user()->can('project_checklist.update');
+    $canEditTemplateFields = auth()->user()->can('project_task.update');
 @endphp
 
 @section('content')
@@ -498,11 +498,6 @@
                     <table class="table table-bordered table-condensed task-detail-table" style="margin-bottom: 0;">
                         <tbody>
                             <tr>
-                                <th style="width: 20%;">@lang('Description')</th>
-                                @php $taskDescVal = (string) ($task->description ?? ''); @endphp
-                                <td>{!! $taskDescVal !== strip_tags($taskDescVal) ? $taskDescVal : nl2br(e($taskDescVal)) !!}</td>
-                            </tr>
-                            <tr>
                                 <th style="width: 20%;">
                                     @if(($task->task_template ?? '') === 'Video editor')
                                         @lang('Remark') / video editing direction
@@ -560,7 +555,7 @@
                     </ul>
                 @endif
 
-                @can('project_checklist.update')
+                @if(auth()->user()->can('project_task.update') || auth()->user()->can('project_task.view'))
                     <hr>
                     <h4>@lang('Add comment')</h4>
                     <form id="task_view_comment_form" enctype="multipart/form-data">
@@ -580,7 +575,7 @@
                     </form>
                 @else
                     <p class="text-muted">@lang('You do not have permission to add comments.')</p>
-                @endcan
+                @endif
             </div>
 
             <div class="tab-pane" id="tab_documents">
@@ -625,7 +620,7 @@
 
             <div class="tab-pane" id="tab_ticket">
                 <p class="text-muted">@lang('Tickets logged for this task.')</p>
-                @can('project_checklist.update')
+                @can('project_task.update')
                     <p style="margin-bottom: 15px;">
                         <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#add_task_ticket_modal" id="btn_open_task_ticket_modal">
                             <i class="fa fa-plus"></i> @lang('Add ticket')
@@ -666,7 +661,7 @@
                                         <td style="white-space: pre-wrap; max-width: 280px;">{{ $tk->brief_description ?? '—' }}</td>
                                         <td>{{ $tk->issue_at ? $tk->issue_at->format('d/m/Y H:i') : '—' }}</td>
                                         <td style="white-space: nowrap;">
-                                            @can('project_checklist.update')
+                                            @can('project_task.update')
                                                 <a href="#" class="ticket-status-trigger" role="button"
                                                    data-ticket-id="{{ $tk->id }}"
                                                    data-current-status="{{ $st }}"
@@ -732,7 +727,7 @@
                     </p>
                 @endif
                 <div style="margin-bottom: 15px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                    @can('project_checklist.update')
+                    @can('project_task.update')
                         <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#add_task_checklist_modal">
                             <i class="fa fa-plus"></i> @lang('messages.add')
                         </button>
@@ -740,7 +735,7 @@
                     <a href="{{ route('project-tasks.checklist.export-excel', ['task_id' => $task->id]) }}" class="btn btn-success" id="btn_export_checklist_excel" title="@lang('Download Checklist in Excel')">
                         <i class="fa fa-file-excel-o"></i> Download Excel
                     </a>
-                    @can('project_checklist.update')
+                    @can('project_task.update')
                         <button type="button" class="btn btn-info" id="btn_import_checklist_excel" data-toggle="modal" data-target="#import_task_checklist_modal" title="@lang('Upload checklist items from Excel')">
                             <i class="fa fa-upload"></i> Bulk Upload Excel
                         </button>
@@ -758,10 +753,10 @@
                                            data-item-id="{{ $chk->id }}"
                                            style="margin-top: 4px; width: 18px; height: 18px; cursor: pointer;"
                                            {{ $chk->is_completed ? 'checked' : '' }}
-                                           @cannot('project_checklist.update') disabled @endcannot>
+                                           @cannot('project_task.update') disabled @endcannot>
                                     <span class="task-checklist-title {{ $chk->is_completed ? 'text-muted' : '' }}"
                                           style="flex: 1; white-space: pre-wrap; {{ $chk->is_completed ? 'text-decoration: line-through;' : '' }}">{{ $chk->title }}</span>
-                                    @can('project_checklist.update')
+                                    @can('project_task.update')
                                         <button type="button" class="btn btn-xs btn-danger task-checklist-delete" data-item-id="{{ $chk->id }}" title="@lang('messages.delete')">
                                             <i class="fa fa-trash"></i>
                                         </button>
@@ -817,7 +812,7 @@
         </div>
     @endcomponent
 
-    @can('project_checklist.update')
+    @can('project_task.update')
     <div class="modal fade" id="add_task_checklist_modal" tabindex="-1" role="dialog" aria-labelledby="add_task_checklist_modal_label">
         <div class="modal-dialog" role="document">
             <div class="modal-content">

@@ -192,6 +192,35 @@ class AdminSidebarMenu
                 )->order(15);
             }
 
+            // Expenses
+            if (auth()->user()->can('all_expense.access') || auth()->user()->can('view_own_expense')) {
+                $menu->dropdown(
+                    __('expense.expenses'),
+                    function ($sub) {
+                        $sub->url(
+                            action([\App\Http\Controllers\ExpenseController::class, 'index']),
+                            __('expense.list_expenses'),
+                            ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'expenses' && request()->segment(2) == null]
+                        );
+                        if (auth()->user()->can('expense.add')) {
+                            $sub->url(
+                                action([\App\Http\Controllers\ExpenseController::class, 'create']),
+                                __('expense.add_expense'),
+                                ['icon' => 'fa fas fa-plus-circle', 'active' => request()->segment(1) == 'expenses' && request()->segment(2) == 'create']
+                            );
+                        }
+                        if (auth()->user()->can('expense.add') || auth()->user()->can('expense.edit')) {
+                            $sub->url(
+                                action([\App\Http\Controllers\ExpenseCategoryController::class, 'index']),
+                                __('expense.expense_categories'),
+                                ['icon' => 'fa fas fa-circle', 'active' => request()->segment(1) == 'expense-categories']
+                            );
+                        }
+                    },
+                    ['icon' => 'fa fas fa-minus-circle', 'active' => in_array(request()->segment(1), ['expenses', 'expense-categories'])]
+                )->order(45);
+            }
+
             // Reports (Daily Report Details, Recent EOD Performance Reports, EOD Performance Reports & Scoring)
             if (auth()->check()) {
                 $menu->url(
@@ -204,38 +233,30 @@ class AdminSidebarMenu
                 )->order(46);
             }
 
-            //Project Checklists
-            if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create')) {
+            // Projects & Tasks
+            if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create') || auth()->user()->can('project_task.view') || auth()->user()->can('project_task.create')) {
                 $menu->dropdown(
                     __('Projects'),
                     function ($sub) {
-                        $sub->url(
-                            action([\App\Http\Controllers\ProjectChecklistController::class, 'dashboard']),
-                            __('Project Dashboard'),
-                            ['icon' => 'fa fas fa-chart-pie', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == 'dashboard']
-                        );
-                        $sub->url(
-                            action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
-                            __('Project Checklist'),
-                            ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == null]
-                        );
-                        /*
-                        $sub->url(
-                            action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
-                            __('All Project List'),
-                            ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == '']
-                        );
-                        $sub->url(
-                            action([\App\Http\Controllers\ProjectChecklistController::class, 'tasksIndex']),
-                            __('All Task List'),
-                            ['icon' => 'fa fas fa-tasks', 'active' => request()->segment(1) == 'project-tasks' && request()->segment(2) == '']
-                        );
-                        $sub->url(
-                            action([\App\Http\Controllers\ProjectChecklistController::class, 'ticketsIndex']),
-                            __('All Tickets'),
-                            ['icon' => 'fa fas fa-ticket-alt', 'active' => request()->segment(1) == 'project-tickets']
-                        );
-                        */
+                        if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create')) {
+                            $sub->url(
+                                action([\App\Http\Controllers\ProjectChecklistController::class, 'dashboard']),
+                                __('Project Dashboard'),
+                                ['icon' => 'fa fas fa-chart-pie', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == 'dashboard']
+                            );
+                            $sub->url(
+                                action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
+                                __('Project Checklist'),
+                                ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == null]
+                            );
+                        }
+                        if (auth()->user()->can('project_task.view') || auth()->user()->can('project_task.create')) {
+                            $sub->url(
+                                action([\App\Http\Controllers\ProjectChecklistController::class, 'tasksIndex']),
+                                __('Tasks'),
+                                ['icon' => 'fa fas fa-tasks', 'active' => request()->segment(1) == 'project-tasks']
+                            );
+                        }
                     },
                     ['icon' => 'fa fas fa-check-square', 'id' => 'projects_menu']
                 )->order(46);

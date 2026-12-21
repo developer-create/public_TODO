@@ -66,7 +66,7 @@
         <hr>
         <div class="row check_group">
         <div class="col-md-1">
-          <h4>Project Checklists</h4>
+          <h4>Projects</h4>
         </div>
         <div class="col-md-2">
           <div class="checkbox">
@@ -80,7 +80,7 @@
             <div class="checkbox">
               <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.view', in_array('project_checklist.view', $role_permissions), 
-                [ 'class' => 'input-icheck']); !!} View project checklists
+                [ 'class' => 'input-icheck']); !!} View projects
               </label>
             </div>
           </div>
@@ -88,7 +88,7 @@
             <div class="checkbox">
               <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.create', in_array('project_checklist.create', $role_permissions), 
-                [ 'class' => 'input-icheck']); !!} Create project checklists
+                [ 'class' => 'input-icheck']); !!} Create projects
               </label>
             </div>
           </div>
@@ -96,7 +96,7 @@
             <div class="checkbox">
               <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.update', in_array('project_checklist.update', $role_permissions), 
-                [ 'class' => 'input-icheck']); !!} Update project checklists
+                [ 'class' => 'input-icheck']); !!} Edit / Update projects
               </label>
             </div>
           </div>
@@ -104,7 +104,55 @@
             <div class="checkbox">
               <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.delete', in_array('project_checklist.delete', $role_permissions), 
-                [ 'class' => 'input-icheck']); !!} Delete project checklists
+                [ 'class' => 'input-icheck']); !!} Delete projects
+              </label>
+            </div>
+          </div>
+        </div>
+        </div>
+        <hr>
+
+        <div class="row check_group">
+        <div class="col-md-1">
+          <h4>Tasks</h4>
+        </div>
+        <div class="col-md-2">
+          <div class="checkbox">
+              <label>
+                <input type="checkbox" class="check_all input-icheck" > {{ __( 'role.select_all' ) }}
+              </label>
+            </div>
+        </div>
+        <div class="col-md-9">
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'project_task.view', in_array('project_task.view', $role_permissions), 
+                [ 'class' => 'input-icheck']); !!} View tasks
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'project_task.create', in_array('project_task.create', $role_permissions), 
+                [ 'class' => 'input-icheck']); !!} Create tasks
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'project_task.update', in_array('project_task.update', $role_permissions), 
+                [ 'class' => 'input-icheck']); !!} Edit / Update tasks
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'project_task.delete', in_array('project_task.delete', $role_permissions), 
+                [ 'class' => 'input-icheck']); !!} Delete tasks
               </label>
             </div>
           </div>
@@ -112,7 +160,7 @@
             <div class="checkbox">
               <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.view_my_assigned_tasks', in_array('project_checklist.view_my_assigned_tasks', $role_permissions), 
-                [ 'class' => 'input-icheck']); !!} Show only my project assign task
+                [ 'class' => 'input-icheck']); !!} Show only my assigned tasks
               </label>
             </div>
           </div>
@@ -120,7 +168,7 @@
             <div class="checkbox">
               <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.view_my_project_tasks', in_array('project_checklist.view_my_project_tasks', $role_permissions), 
-                [ 'class' => 'input-icheck']); !!} Show my all project task
+                [ 'class' => 'input-icheck']); !!} Show my all project tasks
               </label>
             </div>
           </div>
@@ -128,7 +176,7 @@
             <div class="checkbox">
               <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.view_location_project_tasks', in_array('project_checklist.view_location_project_tasks', $role_permissions), 
-                [ 'class' => 'input-icheck']); !!} Show my location all project task
+                [ 'class' => 'input-icheck']); !!} Show my location all tasks
               </label>
             </div>
           </div>

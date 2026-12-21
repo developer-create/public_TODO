@@ -955,6 +955,35 @@
     background: #CBD5E1;
     border-radius: 4px;
 }
+/* Dark Theme Overrides */
+html.akalp-dark .exp-filters-card,
+html.akalp-dark .exp-kpi-card,
+html.akalp-dark .exp-chart-card {
+    background: #111827 !important;
+    border-color: #1F2937 !important;
+    color: #F8FAFC !important;
+}
+
+html.akalp-dark .exp-filter-label,
+html.akalp-dark .exp-kpi-label {
+    color: #CBD5E1 !important;
+}
+
+html.akalp-dark .exp-kpi-value,
+html.akalp-dark .exp-chart-card h3,
+html.akalp-dark .exp-chart-card h4,
+html.akalp-dark .exp-chart-card .exp-chart-title,
+html.akalp-dark .exp-chart-card .exp-legend-name,
+html.akalp-dark .exp-chart-card .exp-legend-pct,
+html.akalp-dark .exp-chart-card .exp-donut-center-val {
+    color: #F8FAFC !important;
+}
+
+html.akalp-dark .exp-addon {
+    background: #1F2937 !important;
+    border-color: #374151 !important;
+    color: #E2E8F0 !important;
+}
 </style>
 
 @endsection

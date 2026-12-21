@@ -1262,7 +1262,7 @@ class ProjectChecklistController extends Controller
     public function show($id)
     {
         $project = ProjectChecklist::with(['users', 'observers', 'projectLead', 'tasks.users', 'tasks.assignedUser'])->findOrFail($id);
-        if (! auth()->user()->can('project_checklist.view') && ! $this->isProjectObserverOrCreator($project)) {
+        if (! auth()->user()->can('project_checklist.view') && ! auth()->user()->can('project_task.view') && ! $this->isProjectObserverOrCreator($project)) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -1289,11 +1289,7 @@ class ProjectChecklistController extends Controller
             $has_review_status_column = Schema::hasColumn('project_tasks', 'review_status');
             $has_task_status_text_column = Schema::hasColumn('project_tasks', 'task_status_text');
             $has_due_date_column = Schema::hasColumn('project_tasks', 'due_date');
-            $has_description_column = Schema::hasColumn('project_tasks', 'description');
             $task_select_columns = ['project_tasks.id', 'task_name', 'project_tasks.status', 'project_tasks.priority', 'project_tasks.task_template', 'project_tasks.task_template_fields', 'remark', 'project_tasks.start_date', 'project_tasks.end_date', 'user_id', 'project_tasks.created_at', 'project_tasks.updated_at', 'project_tasks.file_path'];
-            if ($has_description_column) {
-                $task_select_columns[] = 'project_tasks.description';
-            }
             if ($has_review_status_column) {
                 $task_select_columns[] = 'project_tasks.review_status';
             }
@@ -1312,12 +1308,9 @@ class ProjectChecklistController extends Controller
 
             $search_value = trim((string) request()->input('search_value', ''));
             if ($search_value !== '') {
-                $tasks->where(function ($q) use ($search_value, $has_description_column) {
+                $tasks->where(function ($q) use ($search_value) {
                     $q->where('project_tasks.task_name', 'like', '%' . $search_value . '%')
                         ->orWhere('project_tasks.remark', 'like', '%' . $search_value . '%');
-                    if ($has_description_column) {
-                        $q->orWhere('project_tasks.description', 'like', '%' . $search_value . '%');
-                    }
                 });
             }
 
@@ -1561,7 +1554,8 @@ class ProjectChecklistController extends Controller
                             </div>';
                 })
                 ->editColumn('remark', function ($row) {
-                    return '<textarea class="form-control task-remark" data-task-id="' . $row->id . '" rows="2">' . htmlspecialchars(strip_tags($row->remark)) . '</textarea>';
+                    $readonlyAttr = auth()->user()->can('project_task.update') ? '' : ' readonly';
+                    return '<textarea class="form-control task-remark" data-task-id="' . $row->id . '" rows="2"' . $readonlyAttr . '>' . htmlspecialchars(strip_tags($row->remark)) . '</textarea>';
                 })
                 ->addColumn('timeline', function ($row) {
                     // Count comments for this task
@@ -1590,21 +1584,24 @@ class ProjectChecklistController extends Controller
                     return '<button type="button" class="btn btn-xs btn-warning view-task-status-timing-btn" data-task-id="' . $row->id . '" data-task-name="' . htmlspecialchars($row->task_name, ENT_QUOTES, 'UTF-8') . '">'
                         . '<i class="fa fa-clock-o"></i> ' . __('View') . '</button>';
                 })
-                ->addColumn('action', function ($row) use ($is_admin, $is_project_lead, $has_due_date_column, $has_description_column) {
+                ->addColumn('action', function ($row) use ($has_due_date_column) {
                     $viewUrl = action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$row->id]);
-                    $buttons = '<a href="' . $viewUrl . '" class="btn btn-xs btn-default task-view-btn" title="' . e(__('Task view')) . '">
+                    $buttons = '';
+                    if (auth()->user()->can('project_task.view')) {
+                        $buttons .= '<a href="' . $viewUrl . '" class="btn btn-xs btn-default task-view-btn" title="' . e(__('Task view')) . '">
                                 <i class="fa fa-eye"></i> ' . __('View') . '
                             </a> ';
-                    $buttons .= '<button class="btn btn-xs btn-info add-comment-btn" data-task-id="' . $row->id . '" data-task-name="' . htmlspecialchars($row->task_name) . '">
+                    }
+                    if (auth()->user()->can('project_task.view') || auth()->user()->can('project_task.update')) {
+                        $buttons .= '<button class="btn btn-xs btn-info add-comment-btn" data-task-id="' . $row->id . '" data-task-name="' . htmlspecialchars($row->task_name) . '">
                                 <i class="fa fa-comment"></i> ' . __('Comment') . '
                             </button>';
+                    }
                     
-                    // Only show edit button for admin or project lead
-                    if ($is_admin || $is_project_lead) {
+                    if (auth()->user()->can('project_task.update')) {
                         $buttons .= ' <button class="btn btn-xs btn-primary edit-task-btn" 
                             data-task-id="' . $row->id . '"
                             data-task-name="' . htmlspecialchars($row->task_name) . '"
-                            data-description="' . ($has_description_column ? htmlspecialchars((string) ($row->description ?? '')) : '') . '"
                             data-remark="' . htmlspecialchars(strip_tags($row->remark)) . '"
                             data-status="' . ($row->status ? 1 : 0) . '"
                             data-priority="' . e($row->priority ?: 'medium') . '"
@@ -1620,14 +1617,13 @@ class ProjectChecklistController extends Controller
                         </button>';
                     }
                     
-                    // Only show delete button for admin
-                    if ($is_admin) {
+                    if (auth()->user()->can('project_task.delete')) {
                         $buttons .= ' <button class="btn btn-xs btn-danger delete-task" data-task-id="' . $row->id . '">
                                 <i class="fa fa-trash"></i> ' . __('Delete') . '
                             </button>';
                     }
                     
-                    return $buttons;
+                    return trim($buttons) !== '' ? $buttons : '-';
                 })
                 ->rawColumns(['status', 'priority', 'remark', 'task_name', 'task_update', 'timeline', 'file', 'status_timing', 'action'])
                 ->orderColumn('start_date', 'start_date $1')
@@ -2626,15 +2622,12 @@ class ProjectChecklistController extends Controller
     public function addTask(Request $request, $project_id)
     {
         $project = ProjectChecklist::findOrFail($project_id);
-        if (! auth()->user()->can('project_checklist.update') && ! $this->isProjectObserverOrCreator($project)) {
+        if (! auth()->user()->can('project_task.create')) {
             abort(403, 'Unauthorized action.');
         }
 
         try {
             $input = $request->only(['task_name', 'status', 'remark', 'start_date', 'end_date', 'user_id', 'priority', 'task_category', 'task_template']);
-            if (Schema::hasColumn('project_tasks', 'description') && $request->has('description')) {
-                $input['description'] = $request->input('description');
-            }
             if (Schema::hasColumn('project_tasks', 'kra_kpi_id') && $request->filled('kra_kpi_id')) {
                 $input['kra_kpi_id'] = (int) $request->input('kra_kpi_id');
             }
@@ -2787,7 +2780,13 @@ class ProjectChecklistController extends Controller
     public function updateTask(Request $request, $task_id)
     {
         $task = ProjectTask::with('project')->findOrFail($task_id);
-        if (! auth()->user()->can('project_checklist.update') && ! $this->isProjectObserverOrCreator($task->project)) {
+        $isStatusOnlyRequest = ($request->has('workflow_status') || $request->has('status'))
+            && ! $request->hasAny(['task_name', 'remark', 'description', 'priority', 'start_date', 'end_date', 'due_date', 'user_id', 'user_ids', 'tag_names', 'kra_kpi_id', 'task_template', 'task_file']);
+        if ($isStatusOnlyRequest) {
+            if (! auth()->user()->can('project_task.update') && ! auth()->user()->can('project_task.view')) {
+                abort(403, 'Unauthorized action.');
+            }
+        } elseif (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -2901,12 +2900,9 @@ class ProjectChecklistController extends Controller
             if (isset($input['status']) && (int) $input['status'] === 1 && ! $request->filled('end_date')) {
                 $input['end_date'] = now();
             }
-            // remark and description can be empty string intentionally
+            // remark can be empty string intentionally
             if ($request->has('remark')) {
                 $input['remark'] = $request->input('remark');
-            }
-            if (Schema::hasColumn('project_tasks', 'description') && $request->has('description')) {
-                $input['description'] = $request->input('description');
             }
             // Handle start_date and end_date
             if ($request->has('start_date') && $request->filled('start_date')) {
@@ -3049,7 +3045,7 @@ class ProjectChecklistController extends Controller
      */
     public function deleteTask($task_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.delete')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3094,7 +3090,7 @@ class ProjectChecklistController extends Controller
      */
     public function tasksIndex()
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.create')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3296,7 +3292,7 @@ class ProjectChecklistController extends Controller
      */
     public function ticketsIndex()
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_checklist.view')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3401,7 +3397,7 @@ class ProjectChecklistController extends Controller
      */
     public function showTaskView($task_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3548,7 +3544,7 @@ class ProjectChecklistController extends Controller
      */
     public function storeTaskChecklistItems(Request $request, $task_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3603,7 +3599,7 @@ class ProjectChecklistController extends Controller
      */
     public function updateTaskChecklistItem(Request $request, $task_id, $item_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3639,7 +3635,7 @@ class ProjectChecklistController extends Controller
      */
     public function destroyTaskChecklistItem($task_id, $item_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3666,7 +3662,7 @@ class ProjectChecklistController extends Controller
      */
     public function exportAllProjectTasksExcel(Request $request)
     {
-        if (! auth()->user()->can('project_checklist.view') && ! auth()->user()->can('project_checklist.create')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.create')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3846,7 +3842,7 @@ class ProjectChecklistController extends Controller
      */
     public function exportTaskChecklistExcel($task_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3866,7 +3862,7 @@ class ProjectChecklistController extends Controller
     /** Import checklist items from an Excel or CSV file. */
     public function importTaskChecklistExcel(Request $request, $task_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -3986,7 +3982,7 @@ class ProjectChecklistController extends Controller
      */
     public function storeTaskTicket(Request $request, $task_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4110,7 +4106,7 @@ class ProjectChecklistController extends Controller
      */
     public function updateTaskTicket(Request $request, $task_id, $ticket_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4211,7 +4207,7 @@ class ProjectChecklistController extends Controller
     public function storeComment(Request $request, $task_id)
     {
         $task = ProjectTask::with('project')->findOrFail($task_id);
-        if (! auth()->user()->can('project_checklist.update') && ! $this->isProjectObserverOrCreator($task->project)) {
+        if (! auth()->user()->can('project_task.update') && ! auth()->user()->can('project_task.view')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4314,7 +4310,7 @@ class ProjectChecklistController extends Controller
     public function getComments($task_id)
     {
         $task = ProjectTask::with(['project'])->findOrFail($task_id);
-        if (! auth()->user()->can('project_checklist.view') && ! $this->isProjectObserverOrCreator($task->project)) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.update')) {
             if (request()->ajax()) {
                 return response()->json(['success' => false, 'msg' => __('Unauthorized action.')], 403);
             }
@@ -4368,7 +4364,7 @@ class ProjectChecklistController extends Controller
      */
     public function getTimeline($task_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.update')) {
             if (request()->ajax()) {
                 return response()->json(['success' => false, 'msg' => __('Unauthorized action.')], 403);
             }
@@ -4422,7 +4418,7 @@ class ProjectChecklistController extends Controller
      */
     public function downloadDocument($comment_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4452,7 +4448,7 @@ class ProjectChecklistController extends Controller
      */
     public function downloadTaskFile($task_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4480,7 +4476,7 @@ class ProjectChecklistController extends Controller
      */
     public function downloadTicketFile($ticket_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4659,7 +4655,7 @@ class ProjectChecklistController extends Controller
      */
     public function updateTaskTemplateFields(Request $request, $task_id)
     {
-        if (! auth()->user()->can('project_checklist.update')) {
+        if (! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 
@@ -4829,7 +4825,7 @@ class ProjectChecklistController extends Controller
      */
     public function getTaskStatusTiming($task_id)
     {
-        if (! auth()->user()->can('project_checklist.view')) {
+        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.update')) {
             abort(403, 'Unauthorized action.');
         }
 

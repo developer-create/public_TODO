@@ -298,12 +298,12 @@ class ToDoController extends Controller
         $priorities = ToDo::getTaskPriorities();
 
         if (request()->ajax()) {
-            $hasDescriptionCol = Schema::hasColumn('project_tasks', 'description');
             $tasks = $this->buildProjectTasksBaseQuery($request, $business_id, true)
-                ->with(['users.department', 'assignedUser.department', 'project.createdBy', 'todo'])
+                ->with(['users.department', 'assignedUser.department', 'project.createdBy'])
                 ->select([
                     'project_tasks.*',
                     'project_tasks.task_name as task',
+                    'project_tasks.remark as description',
                     'project_tasks.start_date as date',
                     'pc.project_name as project_name',
                 ]);
@@ -318,11 +318,15 @@ class ToDoController extends Controller
                             </button>
                             <ul class="dropdown-menu dropdown-menu-right" role="menu">';
 
-                        $html .= '<li><a href="'.route('project-tasks.view', [$row->id]).'" ><i class="fa fa-eye"></i> '.__('messages.view').'</a></li>';
+                        if (auth()->user()->can('project_task.view')) {
+                            $html .= '<li><a href="'.route('project-tasks.view', [$row->id]).'" ><i class="fa fa-eye"></i> '.__('messages.view').'</a></li>';
+                        }
 
-                        $html .= '<li><a href="#" class="change_status" data-status="'.$mappedStatus.'" data-task_id="'.$row->id.'"><i class="fas fa-check-circle"></i> '.__('essentials::lang.change_status').'</a></li>';
+                        if (auth()->user()->can('project_task.update') || auth()->user()->can('project_task.view')) {
+                            $html .= '<li><a href="#" class="change_status" data-status="'.$mappedStatus.'" data-task_id="'.$row->id.'"><i class="fas fa-check-circle"></i> '.__('essentials::lang.change_status').'</a></li>';
+                        }
 
-                        if (auth()->user()->can('essentials.delete_todos') || auth()->user()->can('project_checklist.update') || $is_todo_location_manager) {
+                        if (auth()->user()->can('essentials.delete_todos') || auth()->user()->can('project_task.delete') || $is_todo_location_manager) {
                             $html .= '<li><a href="#" data-href="'.action([\Modules\Essentials\Http\Controllers\ToDoController::class, 'destroy'], [$row->id]).'" class="delete_task" ><i class="fa fa-trash"></i> '.__('messages.delete').'</a></li>';
                         }
 
@@ -510,28 +514,10 @@ class ToDoController extends Controller
                 ->filterColumn('task', function ($query, $keyword) {
                     $query->where('project_tasks.task_name', 'like', "%{$keyword}%");
                 })
-                ->filterColumn('description', function ($query, $keyword) use ($hasDescriptionCol) {
-                    $query->where(function ($q) use ($keyword, $hasDescriptionCol) {
-                        $q->where('project_tasks.remark', 'like', "%{$keyword}%");
-                        if ($hasDescriptionCol) {
-                            $q->orWhere('project_tasks.description', 'like', "%{$keyword}%");
-                        }
-                    });
+                ->filterColumn('description', function ($query, $keyword) {
+                    $query->where('project_tasks.remark', 'like', "%{$keyword}%");
                 })
-                ->editColumn('description', function ($row) use ($hasDescriptionCol) {
-                    $todoDesc = ($row->todo && ! empty($row->todo->description)) ? trim((string) $row->todo->description) : '';
-                    $ptDesc = $hasDescriptionCol ? trim((string) ($row->description ?? '')) : '';
-                    $renderPtDesc = $ptDesc !== '' ? ($ptDesc !== strip_tags($ptDesc) ? $ptDesc : nl2br(e($ptDesc))) : '';
-                    if ($todoDesc !== '' && $ptDesc !== '' && mb_strtolower(strip_tags($todoDesc)) !== mb_strtolower(strip_tags($ptDesc))) {
-                        return $todoDesc . '<hr style="margin:4px 0;">' . $renderPtDesc;
-                    }
-                    if ($todoDesc !== '') {
-                        return $todoDesc;
-                    }
-                    if ($ptDesc !== '') {
-                        return $renderPtDesc;
-                    }
-
+                ->editColumn('description', function ($row) {
                     return $row->remark;
                 })
                 ->removeColumn('id')
@@ -742,6 +728,10 @@ class ToDoController extends Controller
         })->find($id);
 
         if ($projectTask) {
+            if (! auth()->user()->can('project_task.view')) {
+                abort(403, 'Unauthorized action.');
+            }
+
             return redirect()->route('project-tasks.view', [$projectTask->id]);
         }
 
@@ -1337,6 +1327,9 @@ class ToDoController extends Controller
                 })->find($id);
 
                 if ($projectTask) {
+                    if (! (auth()->user()->can('project_task.delete') || auth()->user()->can('essentials.delete_todos') || $is_todo_location_manager)) {
+                        abort(403, 'Unauthorized action.');
+                    }
                     $projectId = $projectTask->project_checklist_id;
                     $projectTask->delete();
                     if ($projectId && Schema::hasColumn('project_checklists', 'manual_status')) {

@@ -129,28 +129,20 @@
                             <td>{{ $task->remark }}</td>
                             <td>{{ $task->created_at->format('d/m/Y H:i') }}</td>
                                                         <td>
+                                                                @can('project_task.view')
                                                                 <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$task->id]) }}" class="btn btn-xs btn-info" title="@lang('Task view')">
                                                                         <i class="fa fa-list-alt"></i>
                                                                 </a>
+                                                                @endcan
+                                                                @can('project_checklist.view')
                                                                 @if($task->project)
                                                                         <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$task->project->id]) }}" class="btn btn-xs btn-default" title="@lang('View Project')">
                                                                                 <i class="fa fa-folder-open"></i> @lang('View Project')
                                                                         </a>
                                                                 @endif
+                                                                @endcan
 
-                                                                @php
-                                                                        $canEdit = false;
-                                                                        // Check if user is admin
-                                                                        if (auth()->user()->hasRole('Admin#'.session('business.id'))) {
-                                                                                $canEdit = true;
-                                                                        }
-                                                                        // Check if user is project lead
-                                                                        elseif ($task->project && $task->project->project_lead_id == auth()->user()->id) {
-                                                                                $canEdit = true;
-                                                                        }
-                                                                @endphp
-
-                                                                @if($canEdit)
+                                                                @can('project_task.update')
                                                                         <button type="button" class="btn btn-xs btn-primary edit-task" 
                                                                                 data-id="{{ $task->id }}" 
                                                                                 data-name="{{ htmlspecialchars($task->task_name, ENT_QUOTES, 'UTF-8') }}" 
@@ -160,13 +152,13 @@
                                                                                 title="@lang('Edit Task')">
                                                                                 <i class="fa fa-edit"></i>
                                                                         </button>
-                                                                @endif
+                                                                @endcan
 
-                                                                @if(auth()->user()->hasRole('Admin#'.session('business.id')))
+                                                                @can('project_task.delete')
                                                                         <button type="button" class="btn btn-xs btn-danger delete-task" data-id="{{ $task->id }}" title="@lang('Delete Task')">
                                                                                 <i class="fa fa-trash"></i>
                                                                         </button>
-                                                                @endif
+                                                                @endcan
                                                         </td>
                                                 </tr>
                     @endforeach
