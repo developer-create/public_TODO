@@ -238,6 +238,7 @@ class AccountController extends Controller
                 $user_id = $request->session()->get('user.id');
                 $input['business_id'] = $business_id;
                 $input['created_by'] = $user_id;
+                $input['is_admin_only'] = ! empty($request->input('is_admin_only')) ? 1 : 0;
 
                 $account = Account::create($input);
 
@@ -577,6 +578,7 @@ $paymtnetotal =AccountTransaction::join('accounts as A', 'account_transactions.a
                 $account->note = $input['note'];
                 $account->account_type_id = $input['account_type_id'];
                 $account->account_details = $input['account_details'];
+                $account->is_admin_only = ! empty($request->input('is_admin_only')) ? 1 : 0;
                 $account->save();
 
                 $output = ['success' => true,

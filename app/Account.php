@@ -22,9 +22,13 @@ class Account extends Model
         'account_details' => 'array',
     ];
 
-    public static function forDropdown($business_id, $prepend_none, $closed = false, $show_balance = false)
+    public static function forDropdown($business_id, $prepend_none, $closed = false, $show_balance = false, $exclude_admin_only = false)
     {
         $query = Account::where('business_id', $business_id);
+
+        if ($exclude_admin_only) {
+            $query->where('is_admin_only', 0);
+        }
 
         $permitted_locations = auth()->user()->permitted_locations();
         $account_ids = [];

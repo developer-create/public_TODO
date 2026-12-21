@@ -311,15 +311,7 @@
                             </tr>
                             <tr>
                                 <th>@lang('Status')</th>
-                                <td>
-                                    @if((int) $task->status === 1)
-                                        @lang('Completed')
-                                    @elseif(($task->review_status ?? '') === 'in_review')
-                                        @lang('In Review')
-                                    @else
-                                        @lang('Incomplete')
-                                    @endif
-                                </td>
+                                <td>{{ \App\Utils\ProjectTaskStatusTimingUtil::statusLabel(\App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($task)) }}</td>
                             </tr>
                             <tr>
                                 <th>@lang('Priority')</th>

@@ -1323,14 +1323,42 @@
                             </div>
                         </div>
                     </div>
-                    <div class="form-group">
-                        {!! Form::label('priority', __('Priority')) !!}
-                        {!! Form::select('priority', [
-                            'urgent' => __('Urgent'),
-                            'high' => __('High'),
-                            'medium' => __('Medium'),
-                            'low' => __('Low'),
-                        ], 'medium', ['class' => 'form-control']) !!}
+                    @php
+                        $modalWorkflowStatuses = $task_workflow_statuses ?? [
+                            'incomplete' => 'Incomplete',
+                            'inprogress' => 'Inprogress',
+                            'complete' => 'Complete',
+                            'in_review' => 'In review',
+                            'correction_needed' => 'Correction Needed',
+                            'to_be_tested' => 'To Be tested',
+                            'cancelled' => 'Canclled',
+                        ];
+                    @endphp
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                {!! Form::label('priority', __('Priority')) !!}
+                                {!! Form::select('priority', [
+                                    'urgent' => __('Urgent'),
+                                    'high' => __('High'),
+                                    'medium' => __('Medium'),
+                                    'low' => __('Low'),
+                                ], 'medium', ['class' => 'form-control']) !!}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                {!! Form::label('add_workflow_status', __('Status')) !!}
+                                <select name="workflow_status" id="add_workflow_status" class="form-control">
+                                    @foreach($modalWorkflowStatuses as $statusKey => $statusLabel)
+                                        @if($statusKey === 'complete' && empty($can_manage_task_status))
+                                            @continue
+                                        @endif
+                                        <option value="{{ $statusKey }}" {{ $statusKey === 'incomplete' ? 'selected' : '' }}>{{ $statusLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group" id="task_template_wrapper" style="display:none;">
                         {!! Form::label('task_template', __('Task Template') . ':') !!}
@@ -1703,14 +1731,28 @@
                         </select>
                     </div>
 
-                    <div class="form-group">
-                        <label for="edit_priority">@lang('Priority')</label>
-                        <select class="form-control" name="priority" id="edit_priority">
-                            <option value="urgent">@lang('Urgent')</option>
-                            <option value="high">@lang('High')</option>
-                            <option value="medium">@lang('Medium')</option>
-                            <option value="low">@lang('Low')</option>
-                        </select>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="edit_priority">@lang('Priority')</label>
+                                <select class="form-control" name="priority" id="edit_priority">
+                                    <option value="urgent">@lang('Urgent')</option>
+                                    <option value="high">@lang('High')</option>
+                                    <option value="medium">@lang('Medium')</option>
+                                    <option value="low">@lang('Low')</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="edit_workflow_status">@lang('Status')</label>
+                                <select class="form-control" name="workflow_status" id="edit_workflow_status">
+                                    @foreach(($task_workflow_statuses ?? ['incomplete' => 'Incomplete', 'inprogress' => 'Inprogress', 'complete' => 'Complete', 'in_review' => 'In review', 'correction_needed' => 'Correction Needed', 'to_be_tested' => 'To Be tested', 'cancelled' => 'Canclled']) as $statusKey => $statusLabel)
+                                        <option value="{{ $statusKey }}">{{ $statusLabel }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="edit_task_category">@lang('Task Category')</label>
@@ -1978,6 +2020,65 @@
         });
     }
 
+    var canManageTaskStatusInModal = @json(!empty($can_manage_task_status));
+
+    function syncEditWorkflowStatusField(workflowStatus) {
+        var $statusSelect = $('#edit_workflow_status');
+        if (!$statusSelect.length) {
+            return;
+        }
+        var targetStatus = (workflowStatus || 'incomplete').toString();
+        if (targetStatus === 'canclled') {
+            targetStatus = 'cancelled';
+        }
+        var $completeOption = $statusSelect.find('option[value="complete"]');
+
+        if (!canManageTaskStatusInModal) {
+            if (targetStatus === 'complete') {
+                $completeOption.prop('disabled', false);
+                $statusSelect.prop('disabled', true);
+            } else {
+                $completeOption.prop('disabled', true);
+                $statusSelect.prop('disabled', false);
+            }
+        } else {
+            $completeOption.prop('disabled', false);
+            $statusSelect.prop('disabled', false);
+        }
+
+        if ($statusSelect.find('option[value="' + targetStatus + '"]').length === 0) {
+            targetStatus = 'incomplete';
+        }
+        $statusSelect.val(targetStatus);
+    }
+
+    function syncTaskRowStatusUi(taskId, workflowStatus, statusBarText, statusBarBg) {
+        if (!taskId || !workflowStatus) {
+            return;
+        }
+        var $rowSelect = $('.task-workflow-status[data-task-id="' + taskId + '"]');
+        if ($rowSelect.length) {
+            if ($rowSelect.find('option[value="' + workflowStatus + '"]').length) {
+                $rowSelect.val(workflowStatus).data('previous', workflowStatus);
+            }
+            var $tr = $rowSelect.closest('tr');
+            var $bar = $tr.find('.task-status-bar');
+            if ($bar.length) {
+                if (statusBarText) {
+                    $bar.text(statusBarText);
+                }
+                if (statusBarBg) {
+                    $bar.css('background-color', statusBarBg);
+                }
+            }
+            var $editBtn = $tr.find('.edit-task-btn');
+            if ($editBtn.length) {
+                $editBtn.data('workflowStatus', workflowStatus).attr('data-workflow-status', workflowStatus);
+                $editBtn.data('status', workflowStatus === 'complete' ? 1 : 0).attr('data-status', workflowStatus === 'complete' ? 1 : 0);
+            }
+        }
+    }
+
     // Define global function for edit modal - MUST be before $(document).ready
     function editTaskNow(taskData) {
         // Set all form values
@@ -2001,6 +2102,7 @@
         pickedUsers = pickedUsers.map(function(v) { return String(v); }).filter(function(v) { return v !== ''; });
         $('#edit_user_ids').val(pickedUsers).trigger('change');
         $('#edit_priority').val(taskData.priority || 'medium');
+        syncEditWorkflowStatusField(taskData.workflow_status || (taskData.status == 1 ? 'complete' : 'incomplete'));
         
         // Show modal
         $('#editTaskModal').modal('show');
@@ -2112,6 +2214,9 @@
                 template_news_assembly_name: $('#edit_template_news_assembly_name').val(),
                 _token: $('meta[name="csrf-token"]').attr('content')
             };
+            if ($('#edit_workflow_status').length && !$('#edit_workflow_status').is(':disabled')) {
+                data.workflow_status = $('#edit_workflow_status').val();
+            }
 
             toggleTaskFormSaving('edit', true);
             $.ajax({
@@ -2122,6 +2227,7 @@
                 success: function(response) {
                     if (response && response.success) {
                         toastr.success(response.msg);
+                        syncTaskRowStatusUi(taskId, response.task_status_text || data.workflow_status, response.task_update_text, response.task_update_bg);
                         $('#editTaskModal').modal('hide');
                         if (window.project_tasks_table) {
                             window.project_tasks_table.ajax.reload(null, false);
@@ -2588,6 +2694,9 @@
             $('#edit_task_name').val($b.data('taskName'));
             $('#edit_task_remark').val($b.data('remark'));
             $('#edit_priority').val($b.data('priority') || 'medium');
+            var liveRowWorkflowStatus = $('.task-workflow-status[data-task-id="' + taskId + '"]').val();
+            var resolvedWorkflowStatus = liveRowWorkflowStatus || $b.data('workflowStatus') || ($b.data('status') == 1 ? 'complete' : 'incomplete');
+            syncEditWorkflowStatusField(resolvedWorkflowStatus);
             $('#edit_task_template').val($b.data('taskTemplate') || '');
             var templateFields = $b.data('taskTemplateFields') || {};
             if (typeof templateFields === 'string') {
@@ -3158,6 +3267,7 @@
                             toastr.success(response.msg);
                             $('#addTaskModal').modal('hide');
                             form[0].reset();
+                            $('#add_workflow_status').val('incomplete');
                             // Reset select2
                             $('#addTaskModal #task_user_ids, #addTaskModal #task_tag_names').val(null).trigger('change');
                             destroyAddTaskModalSelects();
@@ -3337,6 +3447,10 @@
                     if (response.success) {
                         toastr.success(response.msg);
                         dropdown.data('previous', workflowStatus);
+                        syncTaskRowStatusUi(taskId, response.task_status_text || workflowStatus, response.task_update_text, response.task_update_bg);
+                        if ($('#editTaskModal').hasClass('in') && String($('#edit_task_id').val() || '') === String(taskId)) {
+                            syncEditWorkflowStatusField(response.task_status_text || workflowStatus);
+                        }
                         window.project_tasks_table.ajax.reload(null, false);
                     } else {
                         toastr.error(safeErrorMessage(response));

@@ -183,6 +183,19 @@ class ExpenseController extends Controller
             }
 
             $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
+            if (! $is_admin) {
+                $admin_only_account_ids = Account::where('business_id', $business_id)
+                    ->where('is_admin_only', 1)
+                    ->pluck('id')
+                    ->toArray();
+                if (! empty($admin_only_account_ids)) {
+                    $expenses->whereNotIn('transactions.id', function ($q) use ($admin_only_account_ids) {
+                        $q->select('transaction_id')
+                            ->from('transaction_payments')
+                            ->whereIn('account_id', $admin_only_account_ids);
+                    });
+                }
+            }
             if (! $is_admin && ! auth()->user()->can('all_expense.access')) {
                 // $user_id = auth()->user()->id;
                 // $expenses->where(function ($query) use ($user_id) {
@@ -328,7 +341,8 @@ class ExpenseController extends Controller
 
         $accounts = [];
         if ($this->moduleUtil->isModuleEnabled('account')) {
-            $accounts = Account::forDropdown($business_id, true, false, false);
+            $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
+            $accounts = Account::forDropdown($business_id, true, false, false, ! $is_admin);
         }
 
         $expense_projects = ExpenseProject::forDropdown($business_id);
@@ -382,7 +396,8 @@ class ExpenseController extends Controller
         //Accounts
         $accounts = [];
         if ($this->moduleUtil->isModuleEnabled('account')) {
-            $accounts = Account::forDropdown($business_id, true, false, false);
+            $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
+            $accounts = Account::forDropdown($business_id, true, false, false, ! $is_admin);
         }
 
         if (request()->ajax()) {
@@ -674,7 +689,8 @@ class ExpenseController extends Controller
 
         $accounts = [];
         if ($this->moduleUtil->isModuleEnabled('account')) {
-            $accounts = Account::forDropdown($business_id, true, false, false);
+            $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
+            $accounts = Account::forDropdown($business_id, true, false, false, ! $is_admin);
         }
 
         return view('expense.dashboard')
@@ -740,6 +756,20 @@ class ExpenseController extends Controller
                         ->from('transaction_payments')
                         ->where('account_id', $payment_account_id);
                 });
+            }
+            $is_admin = $this->moduleUtil->is_admin(auth()->user(), $business_id);
+            if (! $is_admin) {
+                $admin_only_account_ids = Account::where('business_id', $business_id)
+                    ->where('is_admin_only', 1)
+                    ->pluck('id')
+                    ->toArray();
+                if (! empty($admin_only_account_ids)) {
+                    $query->whereNotIn('transactions.id', function ($q) use ($admin_only_account_ids) {
+                        $q->select('transaction_id')
+                            ->from('transaction_payments')
+                            ->whereIn('account_id', $admin_only_account_ids);
+                    });
+                }
             }
             if ($request->filled('start_date') && $request->filled('end_date')) {
                 $query->whereDate('transactions.transaction_date', '>=', $request->start_date)
@@ -826,6 +856,11 @@ class ExpenseController extends Controller
             $pa_id = $request->payment_account_id;
             $monthlyQuery->whereIn('transactions.id', function ($q) use ($pa_id) {
                 $q->select('transaction_id')->from('transaction_payments')->where('account_id', $pa_id);
+            });
+        }
+        if (! $is_admin && ! empty($admin_only_account_ids)) {
+            $monthlyQuery->whereNotIn('transactions.id', function ($q) use ($admin_only_account_ids) {
+                $q->select('transaction_id')->from('transaction_payments')->whereIn('account_id', $admin_only_account_ids);
             });
         }
         $monthlyExpenses = $monthlyQuery->select(

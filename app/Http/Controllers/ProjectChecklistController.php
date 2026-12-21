@@ -1398,17 +1398,7 @@ class ProjectChecklistController extends Controller
                     return 'AT'.str_pad((string) ($row->id ?? 0), 3, '0', STR_PAD_LEFT);
                 })
                 ->editColumn('status', function ($row) use ($can_manage_status, $current_user_id, $has_review_status_column, $has_task_status_text_column) {
-                    $review_status = $has_review_status_column ? (string) ($row->review_status ?? '') : '';
-                    $workflow_status = $has_task_status_text_column ? (string) ($row->task_status_text ?? '') : '';
-                    if ($workflow_status === '') {
-                        if ((int) ($row->status ?? 0) === 1) {
-                            $workflow_status = 'complete';
-                        } elseif ($review_status === 'in_review') {
-                            $workflow_status = 'in_review';
-                        } else {
-                            $workflow_status = 'incomplete';
-                        }
-                    }
+                    $workflow_status = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($row);
                     $can_request_review = (int) ($row->user_id ?? 0) === (int) $current_user_id
                         || (! empty($row->users) && $row->users->contains('id', (int) $current_user_id));
                     $is_complete = $workflow_status === 'complete';
@@ -1416,15 +1406,7 @@ class ProjectChecklistController extends Controller
                     $disabled = !($can_manage_status || $can_assignee_change) ? 'disabled' : '';
                     $title = !($can_manage_status || $can_assignee_change) ? 'title="Only super admin, sub admin, or project head/owner can complete task."' : '';
 
-                    $all_options = [
-                        'incomplete' => 'Incomplete',
-                        'inprogress' => 'Inprogress',
-                        'complete' => 'Complete',
-                        'in_review' => 'In review',
-                        'correction_needed' => 'Correction Needed',
-                        'to_be_tested' => 'To Be tested',
-                        'cancelled' => 'Canclled',
-                    ];
+                    $all_options = $this->getTaskWorkflowStatusOptions();
                     $allowed_options = $can_manage_status
                         ? array_keys($all_options)
                         : ($can_assignee_change ? array_values(array_diff(array_keys($all_options), ['complete'])) : [$workflow_status]);
@@ -1527,17 +1509,8 @@ class ProjectChecklistController extends Controller
 
                     return '-';
                 })
-                ->addColumn('task_update', function ($row) use ($has_review_status_column, $has_task_status_text_column) {
-                    $workflow_status = $has_task_status_text_column ? (string) ($row->task_status_text ?? '') : '';
-                    if ($workflow_status === '') {
-                        if ((int) ($row->status ?? 0) === 1) {
-                            $workflow_status = 'complete';
-                        } elseif ($has_review_status_column && (($row->review_status ?? '') === 'in_review')) {
-                            $workflow_status = 'in_review';
-                        } else {
-                            $workflow_status = 'incomplete';
-                        }
-                    }
+                ->addColumn('task_update', function ($row) {
+                    $workflow_status = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($row);
                     $status_map = [
                         'complete' => ['text' => 'Complete', 'color' => '#28a745'],
                         'in_review' => ['text' => 'In Review', 'color' => '#f39c12'],
@@ -1598,12 +1571,14 @@ class ProjectChecklistController extends Controller
                             </button>';
                     }
                     
+                    $row_workflow_status = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($row);
                     if (auth()->user()->can('project_task.update')) {
                         $buttons .= ' <button class="btn btn-xs btn-primary edit-task-btn" 
                             data-task-id="' . $row->id . '"
                             data-task-name="' . htmlspecialchars($row->task_name) . '"
                             data-remark="' . htmlspecialchars(strip_tags($row->remark)) . '"
                             data-status="' . ($row->status ? 1 : 0) . '"
+                            data-workflow-status="' . e($row_workflow_status) . '"
                             data-priority="' . e($row->priority ?: 'medium') . '"
                             data-task-template="' . e($row->task_template ?? '') . '"
                             data-task-template-fields="' . e(json_encode($row->task_template_fields ?? [])) . '"
@@ -2366,7 +2341,31 @@ class ProjectChecklistController extends Controller
             }
         }
 
-        return view('project_checklist.show', compact('project', 'users', 'all_business_users', 'total_tasks', 'complete_tasks', 'incomplete_tasks', 'task_tags_for_filter', 'task_tag_options', 'task_tag_colors', 'project_open_tickets', 'project_closed_tickets', 'project_tasks_complete', 'project_tasks_incomplete', 'project_overdue_tasks', 'project_overdue_tickets', 'project_team_incomplete_tasks', 'project_team_open_tickets', 'project_overdue_tasks_list', 'project_overdue_tickets_list', 'project_team_incomplete_tasks_list', 'project_team_open_tickets_list', 'project_recent_tasks', 'project_recent_tickets', 'project_dashboard_hidden_widgets', 'project_tag_cloud_words', 'project_all_tickets', 'project_attachments', 'project_timeline', 'project_lifecycle_tasks', 'inprogress_tasks_list', 'incomplete_tasks_list', 'open_tickets_list', 'inprogress_tasks_priorities', 'incomplete_tasks_priorities', 'open_tickets_statuses', 'project_kras', 'project_kpis_by_kra', 'task_designations', 'task_user_meta', 'selected_task_designation_id', 'kras_by_designation'));
+        $current_user_id = (int) auth()->id();
+        $user_role_id = $current_user->roleId ?? 0;
+        $is_admin_for_status = $current_user && ($current_user->hasRole('Admin#'.$business_id) || $current_user->can('superadmin') || (int) $user_role_id === 14);
+        $is_project_lead_for_status = $project && ((int) $project->project_lead_id === $current_user_id);
+        $is_project_observer_for_status = $project && $project->isObserver($current_user_id);
+        $can_manage_task_status = $is_admin_for_status || $is_project_lead_for_status || $is_project_observer_for_status;
+        $task_workflow_statuses = $this->getTaskWorkflowStatusOptions();
+
+        return view('project_checklist.show', compact('project', 'users', 'all_business_users', 'total_tasks', 'complete_tasks', 'incomplete_tasks', 'task_tags_for_filter', 'task_tag_options', 'task_tag_colors', 'project_open_tickets', 'project_closed_tickets', 'project_tasks_complete', 'project_tasks_incomplete', 'project_overdue_tasks', 'project_overdue_tickets', 'project_team_incomplete_tasks', 'project_team_open_tickets', 'project_overdue_tasks_list', 'project_overdue_tickets_list', 'project_team_incomplete_tasks_list', 'project_team_open_tickets_list', 'project_recent_tasks', 'project_recent_tickets', 'project_dashboard_hidden_widgets', 'project_tag_cloud_words', 'project_all_tickets', 'project_attachments', 'project_timeline', 'project_lifecycle_tasks', 'inprogress_tasks_list', 'incomplete_tasks_list', 'open_tickets_list', 'inprogress_tasks_priorities', 'incomplete_tasks_priorities', 'open_tickets_statuses', 'project_kras', 'project_kpis_by_kra', 'task_designations', 'task_user_meta', 'selected_task_designation_id', 'kras_by_designation', 'can_manage_task_status', 'task_workflow_statuses'));
+    }
+
+    /**
+     * Canonical workflow status options shared across the Tasks table and task modals.
+     */
+    private function getTaskWorkflowStatusOptions(): array
+    {
+        return [
+            'incomplete' => 'Incomplete',
+            'inprogress' => 'Inprogress',
+            'complete' => 'Complete',
+            'in_review' => 'In review',
+            'correction_needed' => 'Correction Needed',
+            'to_be_tested' => 'To Be tested',
+            'cancelled' => 'Canclled',
+        ];
     }
 
     /**
@@ -2645,10 +2644,45 @@ class ProjectChecklistController extends Controller
             $input['priority'] = in_array($request->input('priority'), $allowedPriority, true)
                 ? $request->input('priority')
                 : 'medium';
-            // Respect explicit status value sent by client (1 or 0). If not present default to 0.
-            $input['status'] = $request->input('status') ? 1 : 0;
+
+            $current_user_id = (int) auth()->id();
+            $business_id = (int) ($project->business_id ?: $request->session()->get('user.business_id'));
+            $is_admin = auth()->user()->hasRole('Admin#'.$business_id) || auth()->user()->can('superadmin') || (int) (auth()->user()->roleId ?? 0) === 14;
+            $is_project_lead = ((int) ($project->project_lead_id ?? 0) === $current_user_id);
+            $is_observer = $project->observers()->where('users.id', $current_user_id)->exists();
+            $can_manage_task = $is_admin || $is_project_lead || $is_observer;
+
+            $requested_workflow_status = trim((string) $request->input('workflow_status', ''));
+            if ($requested_workflow_status === 'canclled') {
+                $requested_workflow_status = 'cancelled';
+            }
+            if ($requested_workflow_status !== '') {
+                $allowed_workflow_statuses = array_keys($this->getTaskWorkflowStatusOptions());
+                if (! in_array($requested_workflow_status, $allowed_workflow_statuses, true)) {
+                    return response()->json([
+                        'success' => false,
+                        'msg' => __('Invalid status selected.'),
+                    ], 422);
+                }
+                if ($requested_workflow_status === 'complete' && ! $can_manage_task) {
+                    return response()->json([
+                        'success' => false,
+                        'msg' => __('Only super admin, sub admin, or project head/owner can complete task.'),
+                    ], 403);
+                }
+                $workflow_status = $requested_workflow_status;
+            } else {
+                // Backward compatibility for callers sending legacy boolean status.
+                $legacy_complete = (bool) $request->input('status');
+                $workflow_status = $legacy_complete ? ($can_manage_task ? 'complete' : 'in_review') : 'incomplete';
+            }
+
+            $input['status'] = $workflow_status === 'complete' ? 1 : 0;
+            if (Schema::hasColumn('project_tasks', 'review_status')) {
+                $input['review_status'] = in_array($workflow_status, ['incomplete', 'complete'], true) ? null : $workflow_status;
+            }
             if (Schema::hasColumn('project_tasks', 'task_status_text')) {
-                $input['task_status_text'] = $input['status'] ? 'complete' : 'incomplete';
+                $input['task_status_text'] = $workflow_status;
             }
             $allowed_templates = ['Video editor', 'graphics designer', 'content writter', 'sharing'];
             $selected_template = trim((string) $request->input('task_template', ''));
@@ -2664,6 +2698,9 @@ class ProjectChecklistController extends Controller
             // Format dates if provided
             $input['start_date'] = $this->normalizeTaskDateTime($input['start_date'] ?? null);
             $input['end_date'] = $this->normalizeTaskDateTime($input['end_date'] ?? null);
+            if ((int) $input['status'] === 1 && empty($input['end_date'])) {
+                $input['end_date'] = now();
+            }
             if (Schema::hasColumn('project_tasks', 'due_date')) {
                 $raw_due_date = trim((string) $request->input('due_date', ''));
                 $input['due_date'] = $raw_due_date !== '' ? Carbon::parse($raw_due_date)->format('Y-m-d') : null;
@@ -2750,6 +2787,7 @@ class ProjectChecklistController extends Controller
 
             $output = ['success' => true,
                 'msg' => __('Task added successfully'),
+                'task_status_text' => $workflow_status,
                 // After adding a task, stay on the project show page
                 'redirect' => action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$project_id]),
             ];
@@ -2842,7 +2880,7 @@ class ProjectChecklistController extends Controller
                 $input['file_path'] = $request->input('file_path');
             }
             if ($is_workflow_change) {
-                $allowed_workflow_statuses = ['incomplete', 'inprogress', 'complete', 'in_review', 'correction_needed', 'to_be_tested', 'cancelled'];
+                $allowed_workflow_statuses = array_keys($this->getTaskWorkflowStatusOptions());
                 if (! in_array($requested_workflow_status, $allowed_workflow_statuses, true)) {
                     return response()->json([
                         'success' => false,

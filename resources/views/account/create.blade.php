@@ -75,6 +75,13 @@
                 {!! Form::label('note', __( 'brand.note' )) !!}
                 {!! Form::textarea('note', null, ['class' => 'form-control', 'placeholder' => __( 'brand.note' ), 'rows' => 4]); !!}
             </div>
+
+            <div class="form-group">
+                <label>
+                    {!! Form::checkbox('is_admin_only', 1, false, ['class' => 'input-icheck']) !!}
+                    @lang('Admin Only (Hide expenses & account from other roles)')
+                </label>
+            </div>
     </div>
 
     <div class="modal-footer">
