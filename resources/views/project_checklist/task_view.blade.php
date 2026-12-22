@@ -492,9 +492,9 @@
                             <tr>
                                 <th style="width: 20%;">
                                     @if(($task->task_template ?? '') === 'Video editor')
-                                        @lang('Remark') / video editing direction
+                                        @lang('Task Description') / video editing direction
                                     @else
-                                        @lang('Remark')
+                                        @lang('Task Description')
                                     @endif
                                 </th>
                                 <td>{!! nl2br(e($task->remark ?? '')) !!}</td>

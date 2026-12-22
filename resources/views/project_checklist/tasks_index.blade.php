@@ -97,7 +97,7 @@
                         <th>@lang('Task')</th>
                         <th>@lang('Status')</th>
                         <th>@lang('Assign To')</th>
-                        <th>@lang('Remark')</th>
+                        <th>@lang('Task Description')</th>
                                                 <th>@lang('Created At')</th>
                                                 <th>@lang('Actions')</th>
                     </tr>
@@ -186,7 +186,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="edit_task_remark">@lang('Remark')</label>
+                        <label for="edit_task_remark">@lang('Task Description')</label>
                         <textarea class="form-control" name="remark" id="edit_task_remark"></textarea>
                     </div>
 

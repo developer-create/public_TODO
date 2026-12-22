@@ -736,7 +736,7 @@
                                 <th>@lang('User Name')</th>
                                 <th>@lang('Department')</th>
                                 <th>@lang('Task-Update')</th>
-                                <th>@lang('Remark')</th>
+                                <th>@lang('Task Description')</th>
                                 <th>@lang('Timeline')</th>
                                 <th>@lang('Document')</th>
                                 <th>@lang('Status Timing')</th>
@@ -1524,8 +1524,8 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label for="remark" id="add_task_remark_label">@lang('Remark')</label>
-                        {!! Form::textarea('remark', null, ['class' => 'form-control', 'rows' => 3, 'id' => 'remark', 'placeholder' => __('Enter remark')]) !!}
+                        <label for="remark" id="add_task_remark_label">@lang('Task Description')</label>
+                        {!! Form::textarea('remark', null, ['class' => 'form-control', 'rows' => 3, 'id' => 'remark', 'placeholder' => __('Enter task description')]) !!}
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -1788,8 +1788,8 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="edit_task_remark" id="edit_task_remark_label">@lang('Remark')</label>
-                        <textarea class="form-control" name="remark" id="edit_task_remark" rows="3" placeholder="@lang('Enter remark')"></textarea>
+                        <label for="edit_task_remark" id="edit_task_remark_label">@lang('Task Description')</label>
+                        <textarea class="form-control" name="remark" id="edit_task_remark" rows="3" placeholder="@lang('Enter task description')"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -2886,14 +2886,14 @@
                 toggleAddTemplateFields();
             }
         }
-        var taskRemarkLabelDefault = @json(__('Remark'));
-        var taskRemarkLabelVideo = @json(__('Remark') . ' / video editing direction');
+        var taskRemarkLabelDefault = @json(__('Task Description'));
+        var taskRemarkLabelVideo = @json(__('Task Description') . ' / video editing direction');
 
         function setTaskRemarkLabel(isVideo, mode) {
             var labelId = mode === 'edit' ? '#edit_task_remark_label' : '#add_task_remark_label';
             var textareaId = mode === 'edit' ? '#edit_task_remark' : '#remark';
             $(labelId).text(isVideo ? taskRemarkLabelVideo : taskRemarkLabelDefault);
-            $(textareaId).attr('placeholder', isVideo ? taskRemarkLabelVideo : @json(__('Enter remark')));
+            $(textareaId).attr('placeholder', isVideo ? taskRemarkLabelVideo : @json(__('Enter task description')));
         }
 
         function toggleAddTemplateFields() {
