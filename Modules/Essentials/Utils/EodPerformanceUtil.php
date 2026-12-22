@@ -156,7 +156,7 @@ class EodPerformanceUtil
                     }
                 }
                 if (($srow['source'] ?? '') === 'manual') {
-                    $hasContent = trim((string) ($srow['task_module'] ?? '').($srow['planned_work'] ?? '').($srow['actual_work_done'] ?? '').($srow['remarks'] ?? '')) !== '';
+                    $hasContent = trim((string) ($srow['task_module'] ?? '').($srow['planned_work'] ?? '').($srow['task_description'] ?? '').($srow['actual_work_done'] ?? '').($srow['remarks'] ?? '')) !== '';
                     if ($hasContent) {
                         $manual_extra_rows[] = $srow;
                     }
@@ -469,6 +469,7 @@ class EodPerformanceUtil
                 }
             }
 
+            $task_description = ! empty($pt->remark) ? $cleanText($pt->remark) : '';
             $actual_work_done = ! empty($actual_parts)
                 ? implode("\n", $actual_parts)
                 : '';
@@ -479,11 +480,12 @@ class EodPerformanceUtil
                 'source' => 'project_task',
                 'task_module' => $proj_name,
                 'planned_work' => $pt->task_name,
+                'task_description' => $task_description,
                 'actual_work_done' => $actual_work_done,
                 'status' => $status_label,
                 'time_spend' => $time_spend,
                 'completion_date' => $completion_date,
-                // Task Description ($pt->remark) must never auto-populate report Remarks; keep Remarks manual-only.
+                // Task Description ($pt->remark) is displayed in task_description; keep report Remarks manual-only.
                 'remarks' => '',
             ];
         }
@@ -505,6 +507,7 @@ class EodPerformanceUtil
                 'source' => 'kpi_log',
                 'task_module' => $kra_row ? $kra_row->kra_title : 'KPI Work',
                 'planned_work' => $kra_row ? $kra_row->kpi_title : $l->work_summary,
+                'task_description' => '',
                 'actual_work_done' => $l->work_summary,
                 'status' => ((float) $l->completion_percent >= 100) ? 'Completed' : (number_format((float) $l->completion_percent, 0).'% Done'),
                 'time_spend' => ! empty($l->metric_achieved) ? $l->metric_achieved : '-',

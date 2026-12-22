@@ -249,7 +249,7 @@
         $plan_tomorrow = $dwr['plan_for_tomorrow'] ?? [];
         $signatures = $dwr['signatures'] ?? [];
 
-        $edit_tasks = !empty($detailed_tasks) ? $detailed_tasks : [['sr_no' => 1, 'task_module' => '', 'planned_work' => '', 'actual_work_done' => '', 'status' => '', 'time_spend' => '', 'completion_date' => $date_obj->format('d-m-Y'), 'remarks' => '']];
+        $edit_tasks = !empty($detailed_tasks) ? $detailed_tasks : [['sr_no' => 1, 'task_module' => '', 'planned_work' => '', 'task_description' => '', 'actual_work_done' => '', 'status' => '', 'time_spend' => '', 'completion_date' => $date_obj->format('d-m-Y'), 'remarks' => '']];
         $edit_bugs = !empty($bugs_issues) ? $bugs_issues : [['ticket_id' => '', 'description' => '', 'priority' => '', 'action_taken' => '', 'status' => '']];
         $edit_meetings = !empty($meetings) ? $meetings : [['meeting' => '', 'participants' => '', 'key_points' => '', 'outcome' => '']];
         $edit_blockers = !empty($blockers) ? $blockers : [['blocker' => '', 'impact' => '', 'required_support' => '', 'owner_eta' => '']];
@@ -334,19 +334,20 @@
             {{-- 2. Detailed Task Report --}}
             <div class="section-head">
                 <div class="section-title">2. Detailed Task Report</div>
-                <button type="button" class="btn-add-row edit-only-inline" onclick="addRow('tasks_body', 'detailed_tasks', ['sr_no','task_module','planned_work','actual_work_done','status','time_spend','completion_date','remarks'])">+ Add Row</button>
+                <button type="button" class="btn-add-row edit-only-inline" onclick="addRow('tasks_body', 'detailed_tasks', ['sr_no','task_module','planned_work','actual_work_done','status','time_spend','completion_date','task_description','remarks'])">+ Add Row</button>
             </div>
             <table class="data-table view-only">
                 <thead>
                     <tr>
-                        <th style="width:6%;">Sr. No.</th>
-                        <th style="width:14%;">Project / Module</th>
-                        <th style="width:16%;">Task</th>
-                        <th style="width:18%;">Actual Work Done</th>
-                        <th style="width:10%;">Status</th>
-                        <th style="width:9%;">Time Spend</th>
-                        <th style="width:12%;">Project Completion Date</th>
-                        <th style="width:15%;">Remarks</th>
+                        <th style="width:5%;">Sr. No.</th>
+                        <th style="width:12%;">Project / Module</th>
+                        <th style="width:14%;">Task</th>
+                        <th style="width:15%;">Actual Work Done</th>
+                        <th style="width:9%;">Status</th>
+                        <th style="width:8%;">Time Spend</th>
+                        <th style="width:10%;">Project Completion Date</th>
+                        <th style="width:15%;">Task Description</th>
+                        <th style="width:12%;">Remarks</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -359,25 +360,27 @@
                             <td>{{ $row['status'] ?? '-' }}</td>
                             <td>{{ $row['time_spend'] ?? '-' }}</td>
                             <td>{{ $row['completion_date'] ?? '-' }}</td>
+                            <td style="white-space:pre-wrap;">{{ $row['task_description'] ?? '' }}</td>
                             <td style="white-space:pre-wrap;">{{ $row['remarks'] ?? '' }}</td>
                         </tr>
                     @empty
-                        <tr class="empty-row"><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                        <tr class="empty-row"><td>1</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
                     @endforelse
                 </tbody>
             </table>
             <table class="data-table edit-only">
                 <thead>
                     <tr>
-                        <th style="width:6%;">Sr.</th>
-                        <th style="width:13%;">Project / Module</th>
-                        <th style="width:15%;">Task</th>
-                        <th style="width:17%;">Actual Work Done</th>
-                        <th style="width:10%;">Status</th>
-                        <th style="width:9%;">Time Spend</th>
-                        <th style="width:11%;">Completion Date</th>
-                        <th style="width:14%;">Remarks</th>
-                        <th style="width:5%;"></th>
+                        <th style="width:5%;">Sr.</th>
+                        <th style="width:11%;">Project / Module</th>
+                        <th style="width:13%;">Task</th>
+                        <th style="width:15%;">Actual Work Done</th>
+                        <th style="width:9%;">Status</th>
+                        <th style="width:8%;">Time Spend</th>
+                        <th style="width:10%;">Completion Date</th>
+                        <th style="width:14%;">Task Description</th>
+                        <th style="width:11%;">Remarks</th>
+                        <th style="width:4%;"></th>
                     </tr>
                 </thead>
                 <tbody id="tasks_body">
@@ -395,6 +398,7 @@
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][status]" value="{{ $row['status'] ?? '' }}">{{ $row['status'] ?? '' }}</td>
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][time_spend]" value="{{ $row['time_spend'] ?? '' }}">{{ $row['time_spend'] ?? '' }}</td>
                             <td><input type="hidden" name="detailed_tasks[{{ $idx }}][completion_date]" value="{{ $row['completion_date'] ?? '' }}">{{ $row['completion_date'] ?? '' }}</td>
+                            <td style="white-space:pre-wrap;"><input type="hidden" name="detailed_tasks[{{ $idx }}][task_description]" value="{{ $row['task_description'] ?? '' }}">{{ $row['task_description'] ?? '' }}</td>
                             <td><textarea name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" rows="1" style="min-height:28px;resize:vertical;">{{ $row['remarks'] ?? '' }}</textarea></td>
                             <td style="text-align:center;"><button type="button" class="btn-del-row" onclick="removeRow(this)">&times;</button></td>
                         </tr>

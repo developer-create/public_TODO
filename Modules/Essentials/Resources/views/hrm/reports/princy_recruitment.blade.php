@@ -76,7 +76,7 @@
         </table>
 
         <h2>UPDATE FROM I-DO (Auto Fetch)</h2>
-        <table><thead><tr><th>S. No.</th><th>Project</th><th>Task</th><th>Actual Work Done</th><th>Status</th><th>Remark</th></tr></thead><tbody>
+        <table><thead><tr><th>S. No.</th><th>Project</th><th>Task</th><th>Actual Work Done</th><th>Status</th><th>Task Description</th><th>Remark</th></tr></thead><tbody>
             @forelse(($dwr['detailed_tasks'] ?? []) as $i => $row)
             <tr>
                 <td>
@@ -90,10 +90,11 @@
                 <td>{{ $row['planned_work'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][planned_work]" value="{{ $row['planned_work'] ?? '' }}"></td>
                 <td><div style="white-space:pre-wrap;">{{ $row['actual_work_done'] ?? '' }}</div><input type="hidden" name="detailed_tasks[{{ $i }}][actual_work_done]" value="{{ $row['actual_work_done'] ?? '' }}"></td>
                 <td>{{ $row['status'] ?? '' }}<input type="hidden" name="detailed_tasks[{{ $i }}][status]" value="{{ $row['status'] ?? '' }}"></td>
+                <td><div style="white-space:pre-wrap;">{{ $row['task_description'] ?? '' }}</div><input type="hidden" name="detailed_tasks[{{ $i }}][task_description]" value="{{ $row['task_description'] ?? '' }}"></td>
                 <td><textarea class="editable" name="detailed_tasks[{{ $i }}][remarks]">{{ $row['remarks'] ?? '' }}</textarea></td>
             </tr>
             @empty
-            <tr><td colspan="6">No tasks recorded for this date.</td></tr>
+            <tr><td colspan="7">No tasks recorded for this date.</td></tr>
             @endforelse
         </tbody></table>
 

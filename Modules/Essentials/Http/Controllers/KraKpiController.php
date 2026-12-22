@@ -586,7 +586,7 @@ class KraKpiController extends Controller
             ? true
             : ! empty($saved_report_data['task_remarks_manual']);
         $detailed_tasks = $filterRows($submitted_task_rows, [
-            'sr_no', 'project_task_id', 'kpi_log_id', 'source', 'task_module', 'planned_work', 'actual_work_done', 'status', 'time_spend', 'completion_date', 'remarks',
+            'sr_no', 'project_task_id', 'kpi_log_id', 'source', 'task_module', 'planned_work', 'task_description', 'actual_work_done', 'status', 'time_spend', 'completion_date', 'remarks',
         ]);
         foreach ($detailed_tasks as $i => &$dt) {
             $dt['sr_no'] = $dt['sr_no'] !== '' ? $dt['sr_no'] : ($i + 1);

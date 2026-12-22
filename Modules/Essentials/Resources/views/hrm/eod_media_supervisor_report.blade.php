@@ -3,7 +3,7 @@
     $detailed_tasks = $dwr['detailed_tasks'] ?? [];
     $taskRemarksManual = ! empty($dwr['task_remarks_manual']);
     $edit_tasks = !empty($detailed_tasks) ? $detailed_tasks : [
-        ['sr_no' => 1, 'task_module' => '', 'planned_work' => '', 'actual_work_done' => '', 'status' => '', 'time_spend' => '', 'completion_date' => '', 'remarks' => '']
+        ['sr_no' => 1, 'task_module' => '', 'planned_work' => '', 'task_description' => '', 'actual_work_done' => '', 'status' => '', 'time_spend' => '', 'completion_date' => '', 'remarks' => '']
     ];
 
     $defaultTargets = [
@@ -182,14 +182,15 @@
                 <table class="data-table view-only">
                     <thead>
                         <tr>
-                            <th style="width:6%;">S. No.</th>
-                            <th style="width:14%;">Project</th>
-                            <th style="width:18%;">Task</th>
-                            <th style="width:20%;">Actual Work Done</th>
-                            <th style="width:15%;">Remarks</th>
-                            <th style="width:10%;">Status</th>
+                            <th style="width:5%;">S. No.</th>
+                            <th style="width:12%;">Project</th>
+                            <th style="width:15%;">Task</th>
+                            <th style="width:16%;">Actual Work Done</th>
+                            <th style="width:15%;">Task Description</th>
+                            <th style="width:13%;">Remarks</th>
+                            <th style="width:8%;">Status</th>
                             <th style="width:8%;">Time Tracked</th>
-                            <th style="width:9%;">Due Date</th>
+                            <th style="width:8%;">Due Date</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -199,13 +200,14 @@
                                 <td>{{ $row['task_module'] ?? '-' }}</td>
                                 <td>{{ $row['planned_work'] ?? ($row['actual_work_done'] ?? '-') }}</td>
                                 <td style="white-space:pre-wrap;">{{ $row['actual_work_done'] ?? '-' }}</td>
+                                <td style="white-space:pre-wrap;">{{ $row['task_description'] ?? '' }}</td>
                                 <td style="white-space:pre-wrap;">{{ $row['remarks'] ?? '' }}</td>
                                 <td style="text-align:center;">{{ $row['status'] ?? '-' }}</td>
                                 <td style="text-align:center;">{{ $row['time_spend'] ?? '-' }}</td>
                                 <td style="text-align:center;">{{ $row['completion_date'] ?? '-' }}</td>
                             </tr>
                         @empty
-                            <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+                            <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -213,13 +215,14 @@
                     <thead>
                         <tr>
                             <th style="width:5%;">S. No.</th>
-                            <th style="width:13%;">Project</th>
-                            <th style="width:16%;">Task</th>
-                            <th style="width:20%;">Actual Work Done</th>
-                            <th style="width:15%;">Remarks</th>
-                            <th style="width:10%;">Status</th>
+                            <th style="width:11%;">Project</th>
+                            <th style="width:14%;">Task</th>
+                            <th style="width:15%;">Actual Work Done</th>
+                            <th style="width:15%;">Task Description</th>
+                            <th style="width:12%;">Remarks</th>
+                            <th style="width:8%;">Status</th>
                             <th style="width:8%;">Time Tracked</th>
-                            <th style="width:9%;">Due Date</th>
+                            <th style="width:8%;">Due Date</th>
                             <th style="width:4%;"></th>
                         </tr>
                     </thead>
@@ -235,6 +238,7 @@
                                 <td><input type="hidden" name="detailed_tasks[{{ $idx }}][task_module]" value="{{ $row['task_module'] ?? '' }}">{{ $row['task_module'] ?? '' }}</td>
                                 <td><input type="hidden" name="detailed_tasks[{{ $idx }}][planned_work]" value="{{ $row['planned_work'] ?? '' }}">{{ $row['planned_work'] ?? '' }}</td>
                                 <td style="white-space:pre-wrap;"><input type="hidden" name="detailed_tasks[{{ $idx }}][actual_work_done]" value="{{ $row['actual_work_done'] ?? ($row['planned_work'] ?? '') }}">{{ $row['actual_work_done'] ?? ($row['planned_work'] ?? '') }}</td>
+                                <td style="white-space:pre-wrap;"><input type="hidden" name="detailed_tasks[{{ $idx }}][task_description]" value="{{ $row['task_description'] ?? '' }}">{{ $row['task_description'] ?? '' }}</td>
                                 <td><textarea name="detailed_tasks[{{ $idx }}][remarks]" class="dwr-input" rows="1" style="min-height:26px;resize:vertical;">{{ $row['remarks'] ?? '' }}</textarea></td>
                                 <td><input type="hidden" name="detailed_tasks[{{ $idx }}][status]" value="{{ $row['status'] ?? '' }}">{{ $row['status'] ?? '' }}</td>
                                 <td><input type="hidden" name="detailed_tasks[{{ $idx }}][time_spend]" value="{{ $row['time_spend'] ?? '' }}">{{ $row['time_spend'] ?? '' }}</td>
@@ -374,6 +378,7 @@
                 '<td><input type="text" name="detailed_tasks[' + idx + '][task_module]" class="dwr-input"></td>' +
                 '<td><input type="text" name="detailed_tasks[' + idx + '][planned_work]" class="dwr-input"></td>' +
                 '<td><input type="text" name="detailed_tasks[' + idx + '][actual_work_done]" class="dwr-input"></td>' +
+                '<td><input type="text" name="detailed_tasks[' + idx + '][task_description]" class="dwr-input"></td>' +
                 '<td><input type="text" name="detailed_tasks[' + idx + '][remarks]" class="dwr-input"></td>' +
                 '<td><input type="text" name="detailed_tasks[' + idx + '][status]" class="dwr-input"></td>' +
                 '<td><input type="text" name="detailed_tasks[' + idx + '][time_spend]" class="dwr-input"></td>' +
