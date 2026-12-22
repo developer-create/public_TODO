@@ -187,6 +187,7 @@
 
         @include('layouts.partials.birthday_popup')
         @include('layouts.partials.lead_pending_tasks_popup')
+        @include('layouts.partials.global_add_task_launcher')
 
         <div class="modal fade view_modal" tabindex="-1" role="dialog" 
         aria-labelledby="gridSystemModalLabel"></div>

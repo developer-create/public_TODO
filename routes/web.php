@@ -518,6 +518,7 @@ Route::post('/reports/stock-report-product-pdf', [ReportController::class, 'getS
     Route::delete('project-tasks/{task_id}', [ProjectChecklistController::class, 'deleteTask'])->name('project-tasks.delete');
     Route::get('project-tasks/{task_id}/view', [ProjectChecklistController::class, 'showTaskView'])->name('project-tasks.view');
     Route::get('project-tasks', [ProjectChecklistController::class, 'tasksIndex'])->name('project-tasks.index');
+    Route::get('project-tasks/quick-create-data', [ProjectChecklistController::class, 'getQuickCreateData'])->name('project-tasks.quick-create-data');
     Route::get('project-tasks/export-excel', [ProjectChecklistController::class, 'exportAllProjectTasksExcel'])->name('project-tasks.export-excel');
     Route::get('project-tickets', [ProjectChecklistController::class, 'ticketsIndex'])->name('project-tickets.index');
     Route::post('project-tasks/{task_id}/comments', [ProjectChecklistController::class, 'storeComment'])->name('project-tasks.comments.store');

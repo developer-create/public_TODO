@@ -2240,6 +2240,39 @@ class ProjectChecklistController extends Controller
             }
         }
 
+        $meta_user_ids = collect($users)->keys()
+            ->merge(collect($all_business_users)->keys())
+            ->map(function ($id) { return (int) $id; })
+            ->filter(function ($id) { return $id > 0; })
+            ->unique()
+            ->values()
+            ->all();
+
+        $metaPayload = $this->buildTaskUserMetaAndKras((int) $business_id, $meta_user_ids);
+        $task_designations = $metaPayload['task_designations'];
+        $task_user_meta = $metaPayload['task_user_meta'];
+        $kras_by_designation = $metaPayload['kras_by_designation'];
+        $selected_task_designation_id = $metaPayload['selected_task_designation_id'];
+        $project_kras = $metaPayload['project_kras'];
+        $project_kpis_by_kra = $metaPayload['project_kpis_by_kra'];
+
+        $current_user_id = (int) auth()->id();
+        $current_user = auth()->user();
+        $user_role_id = $current_user->roleId ?? 0;
+        $is_admin_for_status = $current_user && ($current_user->hasRole('Admin#'.$business_id) || $current_user->can('superadmin') || (int) $user_role_id === 14);
+        $is_project_lead_for_status = $project && ((int) $project->project_lead_id === $current_user_id);
+        $is_project_observer_for_status = $project && $project->isObserver($current_user_id);
+        $can_manage_task_status = $is_admin_for_status || $is_project_lead_for_status || $is_project_observer_for_status;
+        $task_workflow_statuses = $this->getTaskWorkflowStatusOptions();
+
+        return view('project_checklist.show', compact('project', 'users', 'all_business_users', 'total_tasks', 'complete_tasks', 'incomplete_tasks', 'task_tags_for_filter', 'task_tag_options', 'task_tag_colors', 'project_open_tickets', 'project_closed_tickets', 'project_tasks_complete', 'project_tasks_incomplete', 'project_overdue_tasks', 'project_overdue_tickets', 'project_team_incomplete_tasks', 'project_team_open_tickets', 'project_overdue_tasks_list', 'project_overdue_tickets_list', 'project_team_incomplete_tasks_list', 'project_team_open_tickets_list', 'project_recent_tasks', 'project_recent_tickets', 'project_dashboard_hidden_widgets', 'project_tag_cloud_words', 'project_all_tickets', 'project_attachments', 'project_timeline', 'project_lifecycle_tasks', 'inprogress_tasks_list', 'incomplete_tasks_list', 'open_tickets_list', 'inprogress_tasks_priorities', 'incomplete_tasks_priorities', 'open_tickets_statuses', 'project_kras', 'project_kpis_by_kra', 'task_designations', 'task_user_meta', 'selected_task_designation_id', 'kras_by_designation', 'can_manage_task_status', 'task_workflow_statuses'));
+    }
+
+    /**
+     * Build user department/designation metadata and KRA/KPI lookup maps for task forms.
+     */
+    private function buildTaskUserMetaAndKras(int $business_id, array $meta_user_ids): array
+    {
         $task_designations = \App\Category::where('business_id', $business_id)
             ->where('category_type', 'hrm_designation')
             ->orderBy('name')
@@ -2261,14 +2294,6 @@ class ProjectChecklistController extends Controller
             ->toArray();
 
         $task_user_meta = [];
-        $meta_user_ids = collect($users)->keys()
-            ->merge(collect($all_business_users)->keys())
-            ->map(function ($id) { return (int) $id; })
-            ->filter(function ($id) { return $id > 0; })
-            ->unique()
-            ->values()
-            ->all();
-
         if (! empty($meta_user_ids)) {
             $meta_users = User::where('business_id', $business_id)
                 ->whereIn('id', $meta_user_ids)
@@ -2341,15 +2366,89 @@ class ProjectChecklistController extends Controller
             }
         }
 
-        $current_user_id = (int) auth()->id();
-        $user_role_id = $current_user->roleId ?? 0;
-        $is_admin_for_status = $current_user && ($current_user->hasRole('Admin#'.$business_id) || $current_user->can('superadmin') || (int) $user_role_id === 14);
-        $is_project_lead_for_status = $project && ((int) $project->project_lead_id === $current_user_id);
-        $is_project_observer_for_status = $project && $project->isObserver($current_user_id);
-        $can_manage_task_status = $is_admin_for_status || $is_project_lead_for_status || $is_project_observer_for_status;
-        $task_workflow_statuses = $this->getTaskWorkflowStatusOptions();
+        return compact('task_designations', 'task_user_meta', 'kras_by_designation', 'selected_task_designation_id', 'project_kras', 'project_kpis_by_kra');
+    }
 
-        return view('project_checklist.show', compact('project', 'users', 'all_business_users', 'total_tasks', 'complete_tasks', 'incomplete_tasks', 'task_tags_for_filter', 'task_tag_options', 'task_tag_colors', 'project_open_tickets', 'project_closed_tickets', 'project_tasks_complete', 'project_tasks_incomplete', 'project_overdue_tasks', 'project_overdue_tickets', 'project_team_incomplete_tasks', 'project_team_open_tickets', 'project_overdue_tasks_list', 'project_overdue_tickets_list', 'project_team_incomplete_tasks_list', 'project_team_open_tickets_list', 'project_recent_tasks', 'project_recent_tickets', 'project_dashboard_hidden_widgets', 'project_tag_cloud_words', 'project_all_tickets', 'project_attachments', 'project_timeline', 'project_lifecycle_tasks', 'inprogress_tasks_list', 'incomplete_tasks_list', 'open_tickets_list', 'inprogress_tasks_priorities', 'incomplete_tasks_priorities', 'open_tickets_statuses', 'project_kras', 'project_kpis_by_kra', 'task_designations', 'task_user_meta', 'selected_task_designation_id', 'kras_by_designation', 'can_manage_task_status', 'task_workflow_statuses'));
+    /**
+     * Provide dropdowns and metadata for the global sidebar Add Task modal.
+     */
+    public function getQuickCreateData(Request $request)
+    {
+        if (! auth()->user()->can('project_task.create')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $business_id = (int) $request->session()->get('user.business_id');
+        $current_user = auth()->user();
+        $current_user_id = (int) auth()->id();
+        $user_role_id = (int) ($current_user->roleId ?? 0);
+        $is_admin = $current_user->hasRole('Admin#'.$business_id) || $current_user->can('superadmin') || $user_role_id === 14;
+
+        $projectsQuery = ProjectChecklist::where('business_id', $business_id)
+            ->with(['observers:id'])
+            ->orderBy('project_name');
+        $this->applyProjectVisibilityScope($projectsQuery, $business_id);
+
+        $projects = $projectsQuery->get(['id', 'project_name', 'project_lead_id'])
+            ->map(function ($proj) use ($is_admin, $current_user_id) {
+                $can_complete = $is_admin
+                    || ((int) ($proj->project_lead_id ?? 0) === $current_user_id)
+                    || $proj->observers->contains('id', $current_user_id);
+
+                return [
+                    'id' => (int) $proj->id,
+                    'name' => (string) $proj->project_name,
+                    'can_complete' => $can_complete,
+                ];
+            })
+            ->values();
+
+        $usersQuery = User::where('business_id', $business_id)
+            ->user()
+            ->active()
+            ->notLeft()
+            ->select(['id', 'surname', 'first_name', 'last_name'])
+            ->orderBy('first_name');
+
+        if ($user_role_id === 14 && ! $current_user->can('access_all_locations')) {
+            $permitted_locations = $current_user->permitted_locations($business_id);
+            if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
+                $usersQuery->whereIn('location_id', $permitted_locations);
+            }
+        }
+
+        $usersList = $usersQuery->get()
+            ->map(function ($u) {
+                $name = trim(($u->surname ?? '').' '.($u->first_name ?? '').' '.($u->last_name ?? ''));
+                return [
+                    'id' => (int) $u->id,
+                    'name' => $name,
+                ];
+            })
+            ->filter(function ($u) {
+                return $u['name'] !== '';
+            })
+            ->values();
+
+        $metaPayload = $this->buildTaskUserMetaAndKras($business_id, $usersList->pluck('id')->all());
+        $task_tags = ProjectTaskTag::where('business_id', $business_id)->orderBy('name')->get(['name', 'color']);
+
+        return response()->json([
+            'success' => true,
+            'projects' => $projects,
+            'users' => $usersList,
+            'current_user_id' => $current_user_id,
+            'is_admin' => $is_admin,
+            'task_user_meta' => $metaPayload['task_user_meta'],
+            'kras_by_designation' => $metaPayload['kras_by_designation'],
+            'tags' => $task_tags->map(function ($tag) {
+                return [
+                    'name' => (string) $tag->name,
+                    'color' => (string) ($tag->color ?: '#3c8dbc'),
+                ];
+            })->values(),
+            'workflow_statuses' => $this->getTaskWorkflowStatusOptions(),
+        ]);
     }
 
     /**
@@ -2620,7 +2719,8 @@ class ProjectChecklistController extends Controller
      */
     public function addTask(Request $request, $project_id)
     {
-        $project = ProjectChecklist::findOrFail($project_id);
+        $session_business_id = (int) $request->session()->get('user.business_id');
+        $project = ProjectChecklist::where('business_id', $session_business_id)->findOrFail($project_id);
         if (! auth()->user()->can('project_task.create')) {
             abort(403, 'Unauthorized action.');
         }
