@@ -183,6 +183,7 @@
                     <tr>
                         <th>Candidate Name</th>
                         <th>Sheet / Dept</th>
+                        <th>Source</th>
                         <th>Job Opening</th>
                         <th>Email</th>
                         <th>Mobile</th>
@@ -206,6 +207,16 @@
                                 @endif
                             @else
                                 <span class="text-muted">Portal Only</span>
+                            @endif
+                        </td>
+                        <td>
+                            @php $displaySource = $candidate->display_source; @endphp
+                            @if(strcasecmp($displaySource, 'Website') === 0)
+                                <span class="label label-success">Website</span>
+                            @elseif($displaySource !== '')
+                                <span class="label label-default">{{ $displaySource }}</span>
+                            @else
+                                <span class="text-muted">—</span>
                             @endif
                         </td>
                         <td>{{ $candidate->jobOpening->title ?? 'N/A' }}</td>
@@ -271,7 +282,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="10" class="text-center">No candidates found.</td>
+                        <td colspan="12" class="text-center">No candidates found.</td>
                     </tr>
                     @endforelse
                 </tbody>
@@ -345,6 +356,7 @@
                                     <option value="Employee Network">
                                     <option value="Referral">
                                     <option value="Direct">
+                                    <option value="Website">
                                 </datalist>
                             </div>
                         </div>

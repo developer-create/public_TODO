@@ -86,4 +86,22 @@ class Candidate extends Model
     {
         return $this->hasOne(CandidateMandatoryCheck::class);
     }
+
+    /**
+     * Resolve display source: explicit form/sheet source, or Website for /careers submissions.
+     */
+    public function getDisplaySourceAttribute(): string
+    {
+        $extra = is_array($this->sheet_extra_data) ? $this->sheet_extra_data : [];
+        $source = trim((string) ($extra['source'] ?? ''));
+        if ($source !== '') {
+            return $source;
+        }
+
+        if (empty($this->sheet_name) && empty($this->sheet_sync_key)) {
+            return 'Website';
+        }
+
+        return '';
+    }
 }

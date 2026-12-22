@@ -52,7 +52,16 @@
                     </div>
                     <div class="col-md-4 form-group">
                         <label for="sheet_source">Source</label>
-                        <input type="text" name="sheet_source" id="sheet_source" class="form-control" value="{{ old('sheet_source', $extra['source'] ?? '') }}" placeholder="Indeed, Naukri, LinkedIn...">
+                        <input type="text" name="sheet_source" id="sheet_source" list="recruitment_source_list" class="form-control" value="{{ old('sheet_source', $candidate->display_source) }}" placeholder="Indeed, Naukri, LinkedIn...">
+                        <datalist id="recruitment_source_list">
+                            <option value="Indeed">
+                            <option value="Naukri">
+                            <option value="LinkedIn">
+                            <option value="Employee Network">
+                            <option value="Referral">
+                            <option value="Direct">
+                            <option value="Website">
+                        </datalist>
                     </div>
                 </div>
 

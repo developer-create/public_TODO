@@ -110,6 +110,7 @@ class PublicCareerController extends Controller
             'cover_letter' => $validatedData['cover_letter'] ?? null,
             'resume_path' => $resumePath,
             'current_stage_id' => $appliedStage ? $appliedStage->id : null,
+            'sheet_extra_data' => ['source' => 'Website'],
             'status' => 'Active',
         ]);
 

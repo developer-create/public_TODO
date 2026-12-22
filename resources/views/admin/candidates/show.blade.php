@@ -21,6 +21,7 @@
                     <p><strong>Email:</strong> {{ $candidate->email }}</p>
                     <p><strong>Mobile:</strong> {{ $candidate->mobile }}</p>
                     <p><strong>Applied For:</strong> {{ $candidate->jobOpening->title ?? 'N/A' }}</p>
+                    <p><strong>Source:</strong> {{ $candidate->display_source !== '' ? $candidate->display_source : '—' }}</p>
                     <p><strong>Current Stage:</strong> <span class="label" style="background: {{ $candidate->currentStage->color_code ?? '#333' }}">{{ $candidate->currentStage->name ?? 'N/A' }}</span></p>
                     @php $expDisp = trim((string) ($candidate->total_experience ?? '')); @endphp
                     <p><strong>Experience:</strong> {{ $expDisp === '' ? '—' : (is_numeric($expDisp) ? $expDisp . ' Years' : $expDisp) }}</p>
