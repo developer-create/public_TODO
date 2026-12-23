@@ -2782,6 +2782,9 @@ class ProjectChecklistController extends Controller
                 $req_user_ids = array_values(array_filter((array) $request->input('user_ids', [])));
                 $input['user_id'] = ! empty($req_user_ids) ? (int) $req_user_ids[0] : auth()->user()->id;
             }
+            if (Schema::hasColumn('project_tasks', 'created_by')) {
+                $input['created_by'] = (int) auth()->id();
+            }
             
             // Format dates if provided
             $input['start_date'] = $this->normalizeTaskDateTime($input['start_date'] ?? null);
@@ -2952,12 +2955,14 @@ class ProjectChecklistController extends Controller
             $new_status = $is_status_toggle_request ? ($request->input('status') ? 1 : 0) : (int) ($task->status ?? 0);
             $is_task_assignee = (int) ($task->user_id ?? 0) === (int) $current_user_id
                 || $task->users()->where('users.id', (int) $current_user_id)->exists();
+            $is_task_creator = Schema::hasColumn('project_tasks', 'created_by')
+                && (int) ($task->created_by ?? 0) === (int) $current_user_id;
             $requested_workflow_status = trim((string) $request->input('workflow_status', ''));
             if ($requested_workflow_status === 'canclled') {
                 $requested_workflow_status = 'cancelled';
             }
             $is_workflow_change = $requested_workflow_status !== '';
-            if ((($is_status_toggle_request && $task->status != $new_status) || $is_workflow_change) && !$can_manage_task && !$is_task_assignee) {
+            if ((($is_status_toggle_request && $task->status != $new_status) || $is_workflow_change) && !$can_manage_task && !$is_task_assignee && !$is_task_creator) {
                 return response()->json([
                     'success' => false,
                     'msg' => __('Only admin, project head/owner, or assignee can change task status.')
@@ -3231,6 +3236,7 @@ class ProjectChecklistController extends Controller
         $has_review_status_column = Schema::hasColumn('project_tasks', 'review_status');
         $has_task_status_text_column = Schema::hasColumn('project_tasks', 'task_status_text');
         $has_due_date_column = Schema::hasColumn('project_tasks', 'due_date');
+        $has_created_by_column = Schema::hasColumn('project_tasks', 'created_by');
 
         $task_select_columns = [
             'project_tasks.id',
@@ -3257,8 +3263,11 @@ class ProjectChecklistController extends Controller
         if ($has_due_date_column) {
             $task_select_columns[] = 'project_tasks.due_date';
         }
+        if ($has_created_by_column) {
+            $task_select_columns[] = 'project_tasks.created_by';
+        }
 
-        $tasksQuery = ProjectTask::with([
+        $relations = [
             'project',
             'project.users',
             'project.observers',
@@ -3267,7 +3276,12 @@ class ProjectChecklistController extends Controller
             'users',
             'users.department',
             'tags',
-        ])
+        ];
+        if ($has_created_by_column) {
+            $relations[] = 'createdBy';
+        }
+
+        $tasksQuery = ProjectTask::with($relations)
             ->whereHas('project', function ($q) use ($business_id) {
                 $q->where('business_id', $business_id)->whereNull('deleted_at');
             })
@@ -3480,6 +3494,13 @@ class ProjectChecklistController extends Controller
                             $html .= '<span class="label" style="background-color:' . e($color) . ' !important;color:#fff !important;margin-right:2px;padding:2px 6px;border-radius:3px;display:inline-block;margin-top:2px;">' . e($tag->name) . '</span>';
                         }
                     }
+                    if ($row->relationLoaded('createdBy') && $row->createdBy) {
+                        $creatorName = $row->createdBy->user_full_name
+                            ?? trim(($row->createdBy->surname ?? '') . ' ' . ($row->createdBy->first_name ?? '') . ' ' . ($row->createdBy->last_name ?? ''));
+                        if ($creatorName !== '') {
+                            $html .= '<div class="text-muted" style="font-size:11px;margin-top:2px;">Created by: ' . e($creatorName) . '</div>';
+                        }
+                    }
                     return $html;
                 })
                 ->editColumn('status', function ($row) use ($is_admin, $current_user_id, $can_edit_tasks, $all_options) {
@@ -3489,10 +3510,12 @@ class ProjectChecklistController extends Controller
                     $can_manage_status = $is_admin || $is_project_lead || $is_project_observer;
                     $is_task_assignee = (int) ($row->user_id ?? 0) === $current_user_id
                         || ($row->users && $row->users->contains('id', $current_user_id));
+                    $is_task_creator = Schema::hasColumn('project_tasks', 'created_by')
+                        && (int) ($row->created_by ?? 0) === $current_user_id;
 
                     $workflow_status = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($row);
                     $is_complete = $workflow_status === 'complete';
-                    $can_assignee_change = $is_task_assignee && ! $is_complete;
+                    $can_assignee_change = ($is_task_assignee || $is_task_creator) && ! $is_complete;
                     $can_change = $can_edit_tasks && ($can_manage_status || $can_assignee_change);
                     $disabled = ! $can_change ? 'disabled' : '';
                     $title = ! $can_edit_tasks

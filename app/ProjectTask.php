@@ -70,6 +70,14 @@ class ProjectTask extends Model
     }
 
     /**
+     * Get the user who created the task.
+     */
+    public function createdBy()
+    {
+        return $this->belongsTo(\App\User::class, 'created_by');
+    }
+
+    /**
      * Get the todo that this task is linked to.
      */
     public function todo()

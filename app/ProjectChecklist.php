@@ -236,10 +236,13 @@ class ProjectChecklist extends Model
 
         $extraMemberIds = array_values(array_diff($projectMemberIds, $taskAssigneeIds));
         if (! empty($extraMemberIds)) {
+            $taskCreatorId = (int) ($task->created_by ?? 0);
             $extraUsers = \App\User::whereIn('id', $extraMemberIds)->get();
             $filteredExtraIds = [];
             foreach ($extraUsers as $member) {
                 if (! \App\Utils\AlertVisibilityUtil::isUserRestrictedToAssignedTasks($member)) {
+                    $filteredExtraIds[] = (int) $member->id;
+                } elseif ($taskCreatorId > 0 && $taskCreatorId === (int) $member->id && $member->can('project_checklist.view_my_and_created_tasks')) {
                     $filteredExtraIds[] = (int) $member->id;
                 }
             }

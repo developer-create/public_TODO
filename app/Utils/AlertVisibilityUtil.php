@@ -8,7 +8,7 @@ use App\User;
 class AlertVisibilityUtil
 {
     /**
-     * Determine whether a user's project/task alerts are restricted strictly to assigned tasks.
+     * Determine whether a user's project/task alerts are restricted to assigned (or created) tasks.
      */
     public static function isUserRestrictedToAssignedTasks(User $user): bool
     {
@@ -16,7 +16,10 @@ class AlertVisibilityUtil
             || $user->hasRole('Admin#' . $user->business_id)
             || $user->roles()->where('name', 'like', 'Admin#%')->exists();
 
-        return ! $isAdmin && $user->can('project_checklist.view_my_assigned_tasks');
+        return ! $isAdmin && (
+            $user->can('project_checklist.view_my_assigned_tasks')
+            || $user->can('project_checklist.view_my_and_created_tasks')
+        );
     }
 
     /**
@@ -30,11 +33,17 @@ class AlertVisibilityUtil
 
         if ($restricted) {
             $uid = (int) $user->id;
-            $myTasks = ProjectTask::where('user_id', $uid)
-                ->orWhereHas('users', function ($uq) use ($uid) {
-                    $uq->where('users.id', $uid);
-                })
-                ->get(['id', 'task_name']);
+            $includeCreated = $user->can('project_checklist.view_my_and_created_tasks')
+                && \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'created_by');
+            $myTasks = ProjectTask::where(function ($q) use ($uid, $includeCreated) {
+                $q->where('user_id', $uid)
+                    ->orWhereHas('users', function ($uq) use ($uid) {
+                        $uq->where('users.id', $uid);
+                    });
+                if ($includeCreated) {
+                    $q->orWhere('created_by', $uid);
+                }
+            })->get(['id', 'task_name']);
 
             $taskIds = $myTasks->pluck('id')->flip()->all();
             $taskNames = $myTasks->pluck('task_name')

@@ -167,6 +167,14 @@
           <div class="col-md-12">
             <div class="checkbox">
               <label>
+                {!! Form::checkbox('permissions[]', 'project_checklist.view_my_and_created_tasks', in_array('project_checklist.view_my_and_created_tasks', $role_permissions), 
+                [ 'class' => 'input-icheck']); !!} My tasks and created by me
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
                 {!! Form::checkbox('permissions[]', 'project_checklist.view_my_project_tasks', in_array('project_checklist.view_my_project_tasks', $role_permissions), 
                 [ 'class' => 'input-icheck']); !!} Show my all project tasks
               </label>

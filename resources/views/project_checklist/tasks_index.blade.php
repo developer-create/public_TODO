@@ -32,6 +32,7 @@
         @php
             $scopeLabels = [
                 'assigned' => __('Scope: Only My Assigned Tasks'),
+                'assigned_and_created' => __('Scope: My Tasks & Created By Me'),
                 'project' => __('Scope: My Project Tasks'),
                 'location' => __('Scope: My Location Tasks'),
                 'all' => __('Scope: All Business Tasks'),

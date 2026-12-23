@@ -30,12 +30,16 @@ class TaskScopeUtil
 
     /**
      * Resolve effective task visibility scope for a user from Role Permissions:
-     * 'all' | 'assigned' | 'location' | 'project'
+     * 'all' | 'assigned' | 'assigned_and_created' | 'location' | 'project'
      */
     public static function getTaskScopeMode(User $user, ?int $businessId = null): string
     {
         if (self::isAdminTaskUser($user, $businessId) || $user->can('project_checklist.view_all')) {
             return 'all';
+        }
+
+        if ($user->can('project_checklist.view_my_and_created_tasks')) {
+            return 'assigned_and_created';
         }
 
         if ($user->can('project_checklist.view_my_assigned_tasks')) {
@@ -118,6 +122,21 @@ class TaskScopeUtil
             return;
         }
 
+        if ($mode === 'assigned_and_created') {
+            $hasCreatedBy = \Illuminate\Support\Facades\Schema::hasColumn($taskTable, 'created_by');
+            $query->where(function ($q) use ($uid, $taskTable, $hasCreatedBy) {
+                $q->where("{$taskTable}.user_id", $uid)
+                    ->orWhereHas('users', function ($uq) use ($uid) {
+                        $uq->where('users.id', $uid);
+                    });
+                if ($hasCreatedBy) {
+                    $q->orWhere("{$taskTable}.created_by", $uid);
+                }
+            });
+
+            return;
+        }
+
         // 'assigned' mode: strictly tasks where this user is primary assignee or in project_task_user pivot
         $query->where(function ($q) use ($uid, $taskTable) {
             $q->where("{$taskTable}.user_id", $uid)
@@ -151,6 +170,11 @@ class TaskScopeUtil
 
         if ($mode === 'assigned') {
             return false;
+        }
+
+        if ($mode === 'assigned_and_created') {
+            return \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'created_by')
+                && (int) ($task->created_by ?? 0) === $uid;
         }
 
         $project = $task->project;

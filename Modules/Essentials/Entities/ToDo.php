@@ -206,6 +206,9 @@ class ToDo extends Model
                 }
             } else {
                 // Create new project task
+                if (\Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'created_by') && ! empty($this->created_by)) {
+                    $projectTaskData['created_by'] = (int) $this->created_by;
+                }
                 ProjectTask::create($projectTaskData);
             }
         } catch (\Throwable $e) {
