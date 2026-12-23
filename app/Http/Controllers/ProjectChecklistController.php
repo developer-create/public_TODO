@@ -1349,22 +1349,10 @@ class ProjectChecklistController extends Controller
                 });
             }
             
-            // Restrict to only tasks assigned to the current user if role has 'project_checklist.view_my_assigned_tasks'
-            $is_admin_user = $current_user->can('superadmin')
-                || $current_user->hasRole('Admin#' . $business_id)
-                || $current_user->roles()->where('name', 'like', 'Admin#%')->exists();
+            // Apply role-permission task visibility scope
+            \App\Utils\TaskScopeUtil::applyTaskScope($tasks, $current_user, (int) $business_id, 'project_tasks');
 
-            if (! $is_admin_user && $current_user->can('project_checklist.view_my_assigned_tasks')) {
-                $uid = (int) $current_user->id;
-                $tasks->where(function ($q) use ($uid) {
-                    $q->where('project_tasks.user_id', $uid)
-                        ->orWhereHas('users', function ($uq) use ($uid) {
-                            $uq->where('users.id', $uid);
-                        });
-                });
-            }
-
-            // Location-based filtering for tasks for subadmins
+            // Location-based filtering for tasks for subadmins when in location scope
             if ($user_role_id == 14 && ! $current_user->can('access_all_locations')) {
                 $permitted_locations = $current_user->permitted_locations($business_id);
                 if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
@@ -2918,6 +2906,11 @@ class ProjectChecklistController extends Controller
     public function updateTask(Request $request, $task_id)
     {
         $task = ProjectTask::with('project')->findOrFail($task_id);
+        $session_business_id = (int) session('user.business_id', $task->project ? $task->project->business_id : auth()->user()->business_id);
+        if (! \App\Utils\TaskScopeUtil::canUserAccessTask($task, auth()->user(), $session_business_id)) {
+            abort(403, 'Unauthorized action.');
+        }
+
         $isStatusOnlyRequest = ($request->has('workflow_status') || $request->has('status'))
             && ! $request->hasAny(['task_name', 'remark', 'description', 'priority', 'start_date', 'end_date', 'due_date', 'user_id', 'user_ids', 'tag_names', 'kra_kpi_id', 'task_template', 'task_file']);
         if ($isStatusOnlyRequest) {
@@ -3189,6 +3182,10 @@ class ProjectChecklistController extends Controller
 
         try {
             $task = ProjectTask::with('project')->findOrFail($task_id);
+            $session_business_id = (int) session('user.business_id', $task->project ? $task->project->business_id : auth()->user()->business_id);
+            if (! \App\Utils\TaskScopeUtil::canUserAccessTask($task, auth()->user(), $session_business_id)) {
+                abort(403, 'Unauthorized action.');
+            }
             $project = $task->project;
             $task->delete();
 
@@ -3226,64 +3223,151 @@ class ProjectChecklistController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
-    public function tasksIndex()
+    /**
+     * Build scoped and filtered ProjectTask query shared by All Tasks table and Excel export.
+     */
+    private function buildAllTasksQuery(Request $request, User $user, int $business_id)
     {
-        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.create')) {
-            abort(403, 'Unauthorized action.');
+        $has_review_status_column = Schema::hasColumn('project_tasks', 'review_status');
+        $has_task_status_text_column = Schema::hasColumn('project_tasks', 'task_status_text');
+        $has_due_date_column = Schema::hasColumn('project_tasks', 'due_date');
+
+        $task_select_columns = [
+            'project_tasks.id',
+            'project_tasks.project_checklist_id',
+            'project_tasks.task_name',
+            'project_tasks.status',
+            'project_tasks.priority',
+            'project_tasks.task_template',
+            'project_tasks.task_template_fields',
+            'project_tasks.remark',
+            'project_tasks.start_date',
+            'project_tasks.end_date',
+            'project_tasks.user_id',
+            'project_tasks.created_at',
+            'project_tasks.updated_at',
+            'project_tasks.file_path',
+        ];
+        if ($has_review_status_column) {
+            $task_select_columns[] = 'project_tasks.review_status';
+        }
+        if ($has_task_status_text_column) {
+            $task_select_columns[] = 'project_tasks.task_status_text';
+        }
+        if ($has_due_date_column) {
+            $task_select_columns[] = 'project_tasks.due_date';
         }
 
-        $business_id = request()->session()->get('user.business_id');
-
-        $tasksQuery = ProjectTask::with(['project', 'assignedUser'])
+        $tasksQuery = ProjectTask::with([
+            'project',
+            'project.users',
+            'project.observers',
+            'assignedUser',
+            'assignedUser.department',
+            'users',
+            'users.department',
+            'tags',
+        ])
             ->whereHas('project', function ($q) use ($business_id) {
-                $q->where('business_id', $business_id);
+                $q->where('business_id', $business_id)->whereNull('deleted_at');
             })
-            ->select(['id', 'project_checklist_id', 'task_name', 'status', 'remark', 'user_id', 'created_at'])
-            ->orderBy('created_at', 'desc')
-            ->orderBy('id', 'desc');
+            ->select($task_select_columns)
+            ->orderBy('project_tasks.created_at', 'desc')
+            ->orderBy('project_tasks.id', 'desc');
 
-        $status_filter = request()->input('status');
-        $project_filter_id = (int) request()->input('project_id', 0);
-        $overdue_only = (int) request()->input('overdue', 0) === 1;
-        $team_only = (int) request()->input('team_only', 0) === 1;
-        $current_user_id = (int) auth()->id();
-        $current_auth_user = auth()->user();
-        $is_admin_tasks_user = $current_auth_user->can('superadmin')
-            || $current_auth_user->hasRole('Admin#' . $business_id)
-            || $current_auth_user->roles()->where('name', 'like', 'Admin#%')->exists();
+        \App\Utils\TaskScopeUtil::applyTaskScope($tasksQuery, $user, $business_id, 'project_tasks');
 
-        if (! $is_admin_tasks_user && $current_auth_user->can('project_checklist.view_my_assigned_tasks')) {
-            $tasksQuery->where(function ($q) use ($current_user_id) {
-                $q->where('project_tasks.user_id', $current_user_id)
-                    ->orWhereHas('users', function ($uq) use ($current_user_id) {
-                        $uq->where('users.id', $current_user_id);
-                    });
+        $current_user_id = (int) $user->id;
+        $status_filter = trim((string) ($request->input('status_filter') ?: $request->input('status', '')));
+        $project_filter_id = (int) $request->input('project_id', 0);
+        $project_filter_name = trim((string) $request->input('project_name', ''));
+        $priority_filter = trim((string) $request->input('priority_filter', ''));
+        $tag_id = (int) $request->input('tag_id', 0);
+        $user_filter_id = (int) ($request->input('user_filter') ?: $request->input('user_id', 0));
+        $assign_to_name = trim((string) $request->input('assign_to', ''));
+        $department_filter_id = (int) $request->input('department_id', 0);
+        $overdue_only = (int) $request->input('overdue', 0) === 1;
+        $team_only = (int) $request->input('team_only', 0) === 1;
+
+        if ($project_filter_id > 0) {
+            $tasksQuery->where('project_tasks.project_checklist_id', $project_filter_id);
+        } elseif ($project_filter_name !== '') {
+            $tasksQuery->whereHas('project', function ($q) use ($project_filter_name) {
+                $q->where('project_name', $project_filter_name);
             });
         }
 
-        if ($project_filter_id > 0) {
-            $tasksQuery->where('project_checklist_id', $project_filter_id);
+        if ($status_filter !== '') {
+            $normStatus = strtolower($status_filter);
+            if (in_array($normStatus, ['completed', 'complete'], true)) {
+                $tasksQuery->where('project_tasks.status', 1);
+            } elseif (in_array($normStatus, ['incompleted', 'incomplete', 'pending'], true)) {
+                $tasksQuery->where(function ($q) use ($has_review_status_column, $normStatus) {
+                    $q->where('project_tasks.status', 0)->orWhereNull('project_tasks.status');
+                    if ($normStatus === 'incomplete' && $has_review_status_column) {
+                        $q->where(function ($rq) {
+                            $rq->whereNull('project_tasks.review_status')
+                                ->orWhere('project_tasks.review_status', '');
+                        });
+                    }
+                });
+            } elseif ($normStatus === 'in_progress') {
+                $tasksQuery->where('project_tasks.status', 0)
+                    ->whereNotNull('project_tasks.start_date')
+                    ->whereDate('project_tasks.start_date', '<=', now()->toDateString());
+            } elseif (in_array($normStatus, ['inprogress', 'in_review', 'correction_needed', 'to_be_tested', 'cancelled'], true) && $has_review_status_column) {
+                $tasksQuery->where('project_tasks.status', 0)
+                    ->where('project_tasks.review_status', $normStatus);
+            }
         }
-        if ($status_filter === 'completed') {
-            $tasksQuery->where('status', 1);
-        } elseif ($status_filter === 'incompleted') {
-            $tasksQuery->where('status', 0);
-        } elseif ($status_filter === 'in_progress') {
-            $tasksQuery->where('status', 0)
-                ->whereNotNull('start_date')
-                ->whereDate('start_date', '<=', now()->toDateString());
+
+        if ($priority_filter !== '') {
+            $tasksQuery->where('project_tasks.priority', $priority_filter);
         }
-        $chart_user_id = (int) request()->input('user_id', 0);
-        if ($chart_user_id > 0) {
-            $tasksQuery->where('user_id', $chart_user_id);
+
+        if ($tag_id > 0) {
+            $tasksQuery->whereHas('tags', function ($q) use ($tag_id) {
+                $q->where('project_task_tags.id', $tag_id);
+            });
         }
+
+        if ($user_filter_id > 0) {
+            $tasksQuery->where(function ($q) use ($user_filter_id) {
+                $q->where('project_tasks.user_id', $user_filter_id)
+                    ->orWhereHas('users', function ($uq) use ($user_filter_id) {
+                        $uq->where('users.id', $user_filter_id);
+                    });
+            });
+        } elseif ($assign_to_name !== '') {
+            $tasksQuery->where(function ($q) use ($assign_to_name) {
+                $likeName = '%' . $assign_to_name . '%';
+                $q->whereHas('assignedUser', function ($aq) use ($likeName) {
+                    $aq->whereRaw("CONCAT_WS(' ', NULLIF(surname, ''), NULLIF(first_name, ''), NULLIF(last_name, '')) LIKE ?", [$likeName]);
+                })->orWhereHas('users', function ($uq) use ($likeName) {
+                    $uq->whereRaw("CONCAT_WS(' ', NULLIF(surname, ''), NULLIF(first_name, ''), NULLIF(last_name, '')) LIKE ?", [$likeName]);
+                });
+            });
+        }
+
+        if ($department_filter_id > 0) {
+            $tasksQuery->where(function ($q) use ($department_filter_id) {
+                $q->whereHas('assignedUser', function ($aq) use ($department_filter_id) {
+                    $aq->where('users.essentials_department_id', $department_filter_id);
+                })->orWhereHas('users', function ($uq) use ($department_filter_id) {
+                    $uq->where('users.essentials_department_id', $department_filter_id);
+                })->orWhereHas('project', function ($pq) use ($department_filter_id) {
+                    $pq->where('project_checklists.department_id', $department_filter_id);
+                });
+            });
+        }
+
         if ($overdue_only) {
-            $tasksQuery->where('status', 0)
-                ->whereNotNull('end_date')
-                ->whereDate('end_date', '<', now()->toDateString());
+            $tasksQuery->where('project_tasks.status', 0)
+                ->whereNotNull('project_tasks.end_date')
+                ->whereDate('project_tasks.end_date', '<', now()->toDateString());
         }
+
         if ($team_only && $project_filter_id > 0) {
-            $has_ticket_assigned_to_column = Schema::hasColumn('project_task_tickets', 'assigned_to');
             $team_user_ids = [];
             $team_project = ProjectChecklist::where('business_id', $business_id)
                 ->where('id', $project_filter_id)
@@ -3312,115 +3396,360 @@ class ProjectChecklistController extends Controller
                 $tasksQuery->whereRaw('1 = 0');
             }
         }
-        $month_filter = trim((string) request()->input('month', ''));
+
+        $month_filter = trim((string) $request->input('month', ''));
         if ($month_filter !== '') {
             try {
-                $month_start = Carbon::parse('01 '.$month_filter)->startOfMonth();
+                $month_start = Carbon::parse('01 ' . $month_filter)->startOfMonth();
                 $month_end = (clone $month_start)->endOfMonth();
-                $tasksQuery->whereBetween('created_at', [$month_start, $month_end]);
+                $tasksQuery->whereBetween('project_tasks.created_at', [$month_start, $month_end]);
             } catch (\Throwable $e) {
                 // Ignore invalid month value
             }
         }
 
-        // Exclude admin-created projects for subadmins
-        $currentUser = auth()->user();
-        $user_role_id = $currentUser->roleId ?? 0;
-        if ($user_role_id == 14) {
-            if (!$currentUser->can('access_all_locations')) {
-                $permitted_locations = $currentUser->permitted_locations($business_id);
-                if ($permitted_locations != 'all' && !empty($permitted_locations)) {
-                    $tasksQuery->whereHas('project', function ($q) use ($permitted_locations) {
-                        $q->where(function ($query) use ($permitted_locations) {
-                            $query->whereIn('created_by', function ($subQuery) use ($permitted_locations) {
-                                $subQuery->select('id')
-                                    ->from('users')
-                                    ->whereIn('location_id', $permitted_locations);
-                            })->orWhereIn('id', function ($subQuery) use ($permitted_locations) {
-                                $subQuery->select('project_checklist_id')
-                                    ->from('project_checklist_user')
-                                    ->join('users', 'project_checklist_user.user_id', '=', 'users.id')
-                                    ->whereIn('users.location_id', $permitted_locations);
-                            })->orWhereIn('id', function ($subQuery) use ($permitted_locations) {
-                                $subQuery->select('project_checklist_id')
-                                    ->from('project_checklist_observer')
-                                    ->join('users', 'project_checklist_observer.user_id', '=', 'users.id')
-                                    ->whereIn('users.location_id', $permitted_locations);
-                            });
-                        });
+        $search_value = trim((string) ($request->input('search.value') ?? $request->input('search_value', '')));
+        if ($search_value !== '') {
+            $tasksQuery->where(function ($q) use ($search_value) {
+                $q->where('project_tasks.task_name', 'like', '%' . $search_value . '%')
+                    ->orWhere('project_tasks.remark', 'like', '%' . $search_value . '%')
+                    ->orWhereHas('project', function ($pq) use ($search_value) {
+                        $pq->where('project_name', 'like', '%' . $search_value . '%');
                     });
+                if (preg_match('/^(?:AT)?0*(\d+)$/i', $search_value, $m)) {
+                    $q->orWhere('project_tasks.id', (int) $m[1]);
                 }
-            }
-        }
-
-        // If user does not have permission to view all projects, limit tasks to projects assigned to them
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
-            $user_id = (int) auth()->id();
-            $tasksQuery->whereHas('project', function ($q) use ($user_id) {
-                $q->whereUserIsAssignedOrObserver($user_id);
             });
         }
 
-        $tasks = $tasksQuery;
+        return $tasksQuery;
+    }
 
-        $task_user_ids = (clone $tasksQuery)
-            ->whereNotNull('user_id')
-            ->pluck('user_id')
-            ->unique()
+    /**
+     * Display a listing of tasks across projects strictly scoped by role permissions.
+     *
+     * @return \Illuminate\Http\Response|\Illuminate\Http\JsonResponse
+     */
+    public function tasksIndex(Request $request)
+    {
+        if (! auth()->user()->can('project_task.view')) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $business_id = (int) $request->session()->get('user.business_id');
+        $currentUser = auth()->user();
+        $current_user_id = (int) $currentUser->id;
+        $is_admin = \App\Utils\TaskScopeUtil::isAdminTaskUser($currentUser, $business_id);
+        $can_edit_tasks = $currentUser->can('project_task.update');
+        $can_delete_tasks = $currentUser->can('project_task.delete');
+        $can_view_projects = $currentUser->can('project_checklist.view');
+        $can_export = \App\Utils\TaskScopeUtil::canExportTasks($currentUser, $business_id);
+        $taskScopeMode = \App\Utils\TaskScopeUtil::getTaskScopeMode($currentUser, $business_id);
+
+        if ($request->ajax() || $request->has('draw')) {
+            $has_due_date_column = Schema::hasColumn('project_tasks', 'due_date');
+            $tasksQuery = $this->buildAllTasksQuery($request, $currentUser, $business_id);
+            $all_options = $this->getTaskWorkflowStatusOptions();
+
+            return Datatables::of($tasksQuery)
+                ->addColumn('sr_no', function ($row) use ($currentUser) {
+                    $code = e($row->task_code);
+                    if ($currentUser->can('project_task.view')) {
+                        $url = action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$row->id]);
+                        return '<a href="' . e($url) . '" class="label label-primary" style="display:inline-block;text-decoration:none;">' . $code . '</a>';
+                    }
+                    return '<span class="label label-primary">' . $code . '</span>';
+                })
+                ->addColumn('project_name', function ($row) use ($can_view_projects) {
+                    if (! $row->project) {
+                        return '-';
+                    }
+                    $name = e($row->project->project_name);
+                    if ($can_view_projects) {
+                        $url = action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$row->project->id]);
+                        return '<a href="' . e($url) . '">' . $name . '</a>';
+                    }
+                    return $name;
+                })
+                ->addColumn('task_name', function ($row) {
+                    $html = e($row->task_name);
+                    if ($row->tags->count() > 0) {
+                        $html .= '<br>';
+                        foreach ($row->tags as $tag) {
+                            $color = ! empty($tag->color) ? $tag->color : '#3c8dbc';
+                            $html .= '<span class="label" style="background-color:' . e($color) . ' !important;color:#fff !important;margin-right:2px;padding:2px 6px;border-radius:3px;display:inline-block;margin-top:2px;">' . e($tag->name) . '</span>';
+                        }
+                    }
+                    return $html;
+                })
+                ->editColumn('status', function ($row) use ($is_admin, $current_user_id, $can_edit_tasks, $all_options) {
+                    $project = $row->project;
+                    $is_project_lead = $project && (int) ($project->project_lead_id ?? 0) === $current_user_id;
+                    $is_project_observer = $project && $project->observers->contains('id', $current_user_id);
+                    $can_manage_status = $is_admin || $is_project_lead || $is_project_observer;
+                    $is_task_assignee = (int) ($row->user_id ?? 0) === $current_user_id
+                        || ($row->users && $row->users->contains('id', $current_user_id));
+
+                    $workflow_status = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($row);
+                    $is_complete = $workflow_status === 'complete';
+                    $can_assignee_change = $is_task_assignee && ! $is_complete;
+                    $can_change = $can_edit_tasks && ($can_manage_status || $can_assignee_change);
+                    $disabled = ! $can_change ? 'disabled' : '';
+                    $title = ! $can_edit_tasks
+                        ? 'title="' . e(__('Edit task permission required to change status.')) . '"'
+                        : (! ($can_manage_status || $can_assignee_change) ? 'title="' . e(__('Only admin, project lead/observer, or assignee can change task status.')) . '"' : '');
+
+                    $allowed_options = $can_manage_status
+                        ? array_keys($all_options)
+                        : ($can_assignee_change ? array_values(array_diff(array_keys($all_options), ['complete'])) : [$workflow_status]);
+
+                    $options_html = '';
+                    foreach ($all_options as $value => $label) {
+                        if (! in_array($value, $allowed_options, true) && $value !== $workflow_status) {
+                            continue;
+                        }
+                        $selected = $workflow_status === $value ? 'selected' : '';
+                        $options_html .= '<option value="' . e($value) . '" ' . $selected . '>' . e($label) . '</option>';
+                    }
+
+                    $badges = '';
+                    $today = \Carbon\Carbon::today();
+                    if ($workflow_status !== 'complete' && ! empty($row->end_date)) {
+                        try {
+                            if (\Carbon\Carbon::parse($row->end_date)->lt($today)) {
+                                $badges .= '<span class="label" style="background:#d9534f;color:#fff;margin-top:4px;display:inline-block;">Delayed</span> ';
+                            }
+                        } catch (\Throwable $e) {
+                        }
+                    }
+                    if ($workflow_status !== 'complete' && ! empty($row->updated_at)) {
+                        try {
+                            if (\Carbon\Carbon::parse($row->updated_at)->lt(\Carbon\Carbon::now()->subDays(7))) {
+                                $badges .= '<span class="label" style="background:#d9534f;color:#fff;margin-top:4px;display:inline-block;">On Hold</span>';
+                            }
+                        } catch (\Throwable $e) {
+                        }
+                    }
+
+                    return '<select class="form-control task-workflow-status" data-task-id="' . $row->id . '" ' . $disabled . ' ' . $title . ' style="min-width:145px;">' . $options_html . '</select>'
+                        . (! empty($badges) ? '<div style="margin-top:4px;">' . $badges . '</div>' : '');
+                })
+                ->addColumn('priority', function ($row) {
+                    $labels = [
+                        'urgent' => __('Urgent'),
+                        'high' => __('High'),
+                        'medium' => __('Medium'),
+                        'low' => __('Low'),
+                    ];
+                    $p = $row->priority ?: 'medium';
+                    $label = $labels[$p] ?? ucfirst((string) $p);
+                    $class = 'label-default';
+                    if ($p === 'urgent') {
+                        $class = 'label-danger';
+                    } elseif ($p === 'high') {
+                        $class = 'label-warning';
+                    } elseif ($p === 'medium') {
+                        $class = 'label-info';
+                    } elseif ($p === 'low') {
+                        $class = 'label-success';
+                    }
+
+                    return '<span class="label ' . $class . '">' . e($label) . '</span>';
+                })
+                ->addColumn('start_date', function ($row) {
+                    return $row->start_date ? display_format_datetime($row->start_date) : '-';
+                })
+                ->addColumn('end_date', function ($row) {
+                    return $row->end_date ? display_format_datetime($row->end_date) : '-';
+                })
+                ->addColumn('due_date', function ($row) use ($has_due_date_column) {
+                    return ($has_due_date_column && ! empty($row->due_date)) ? display_format_date($row->due_date) : '-';
+                })
+                ->addColumn('user_name', function ($row) {
+                    if ($row->users && $row->users->count() > 0) {
+                        return $row->users->map(function ($u) {
+                            return $u->user_full_name ?? trim(($u->surname ?? '') . ' ' . ($u->first_name ?? '') . ' ' . ($u->last_name ?? ''));
+                        })->filter()->join(', ') ?: '-';
+                    }
+                    if ($row->assignedUser) {
+                        $u = $row->assignedUser;
+                        return $u->user_full_name ?? trim(($u->surname ?? '') . ' ' . ($u->first_name ?? '') . ' ' . ($u->last_name ?? ''));
+                    }
+                    return '-';
+                })
+                ->addColumn('department', function ($row) {
+                    if ($row->users && $row->users->isNotEmpty()) {
+                        $deptNames = $row->users
+                            ->map(function ($u) {
+                                return $u->department ? $u->department->name : null;
+                            })
+                            ->filter()
+                            ->unique()
+                            ->values();
+                        if ($deptNames->isNotEmpty()) {
+                            return $deptNames->join(', ');
+                        }
+                    }
+                    if ($row->assignedUser && $row->assignedUser->department) {
+                        return $row->assignedUser->department->name ?? '-';
+                    }
+                    return '-';
+                })
+                ->addColumn('task_update', function ($row) {
+                    $workflow_status = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($row);
+                    $status_map = [
+                        'complete' => ['text' => 'Complete', 'color' => '#28a745'],
+                        'in_review' => ['text' => 'In Review', 'color' => '#f39c12'],
+                        'inprogress' => ['text' => 'Inprogress', 'color' => '#00a65a'],
+                        'correction_needed' => ['text' => 'Correction Needed', 'color' => '#dd4b39'],
+                        'to_be_tested' => ['text' => 'To Be tested', 'color' => '#605ca8'],
+                        'cancelled' => ['text' => 'Canclled', 'color' => '#777'],
+                        'incomplete' => ['text' => 'Incomplete', 'color' => '#dc3545'],
+                    ];
+                    $meta = $status_map[$workflow_status] ?? $status_map['incomplete'];
+
+                    return '<div class="task-status-bar" style="background-color:' . $meta['color'] . ';color:#fff;padding:6px 10px;text-align:center;border-radius:4px;font-weight:bold;min-width:110px;">'
+                        . $meta['text'] . '</div>';
+                })
+                ->editColumn('remark', function ($row) use ($can_edit_tasks) {
+                    $readonlyAttr = $can_edit_tasks ? '' : ' readonly';
+                    return '<textarea class="form-control task-remark" data-task-id="' . $row->id . '" rows="2" style="min-width:180px;"' . $readonlyAttr . '>' . htmlspecialchars(strip_tags((string) $row->remark), ENT_QUOTES, 'UTF-8') . '</textarea>';
+                })
+                ->addColumn('timeline', function ($row) {
+                    $comment_count = 0;
+                    try {
+                        if (Schema::hasTable('project_task_comments')) {
+                            $comment_count = \App\ProjectTaskComment::where('project_task_id', $row->id)->count();
+                        }
+                    } catch (\Throwable $e) {
+                    }
+                    return '<button type="button" class="btn btn-xs btn-success view-timeline-btn" data-task-id="' . $row->id . '" data-task-name="' . e($row->task_name) . '">'
+                        . '<i class="fa fa-clock-o"></i> ' . __('View') . ' (' . $comment_count . ')</button>';
+                })
+                ->addColumn('file', function ($row) {
+                    if ($row->file_path) {
+                        $url = route('project-tasks.download-file', ['task_id' => $row->id]);
+                        return '<a href="' . e($url) . '" target="_blank" class="btn btn-xs btn-primary">'
+                            . '<i class="fa fa-download"></i> ' . __('Download') . '</a>';
+                    }
+                    return '-';
+                })
+                ->addColumn('status_timing', function ($row) {
+                    return '<button type="button" class="btn btn-xs btn-warning view-task-status-timing-btn" data-task-id="' . $row->id . '" data-task-name="' . e($row->task_name) . '">'
+                        . '<i class="fa fa-clock-o"></i> ' . __('View') . '</button>';
+                })
+                ->addColumn('action', function ($row) use ($currentUser, $can_edit_tasks, $can_delete_tasks, $can_view_projects, $has_due_date_column) {
+                    $buttons = '';
+                    if ($currentUser->can('project_task.view')) {
+                        $viewUrl = action([\App\Http\Controllers\ProjectChecklistController::class, 'showTaskView'], [$row->id]);
+                        $buttons .= '<a href="' . e($viewUrl) . '" class="btn btn-xs btn-default" title="' . e(__('Task view')) . '">'
+                            . '<i class="fa fa-eye"></i> ' . __('View') . '</a> ';
+                    }
+                    if ($can_view_projects && $row->project) {
+                        $projUrl = action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$row->project->id]);
+                        $buttons .= '<a href="' . e($projUrl) . '" class="btn btn-xs btn-default" title="' . e(__('View Project')) . '">'
+                            . '<i class="fa fa-folder-open"></i></a> ';
+                    }
+                    if ($currentUser->can('project_task.view') || $can_edit_tasks) {
+                        $buttons .= '<button type="button" class="btn btn-xs btn-info add-comment-btn" data-task-id="' . $row->id . '" data-task-name="' . e($row->task_name) . '">'
+                            . '<i class="fa fa-comment"></i> ' . __('Comment') . '</button> ';
+                    }
+                    if ($can_edit_tasks) {
+                        $workflow_status = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($row);
+                        $buttons .= '<button type="button" class="btn btn-xs btn-primary edit-task-btn" '
+                            . 'data-task-id="' . $row->id . '" '
+                            . 'data-task-name="' . e($row->task_name) . '" '
+                            . 'data-remark="' . e(strip_tags((string) $row->remark)) . '" '
+                            . 'data-workflow-status="' . e($workflow_status) . '" '
+                            . 'data-priority="' . e($row->priority ?: 'medium') . '" '
+                            . 'data-due-date="' . ($has_due_date_column && ! empty($row->due_date) ? e(Carbon::parse($row->due_date)->format('Y-m-d')) : '') . '" '
+                            . 'data-project-name="' . e(optional($row->project)->project_name ?? '') . '" '
+                            . 'title="' . e(__('Edit Task')) . '">'
+                            . '<i class="fa fa-edit"></i> ' . __('Edit') . '</button> ';
+                    }
+                    if ($can_delete_tasks) {
+                        $buttons .= '<button type="button" class="btn btn-xs btn-danger delete-task" data-task-id="' . $row->id . '" title="' . e(__('Delete Task')) . '">'
+                            . '<i class="fa fa-trash"></i> ' . __('Delete') . '</button>';
+                    }
+
+                    return trim($buttons) !== '' ? $buttons : '-';
+                })
+                ->rawColumns(['sr_no', 'project_name', 'task_name', 'status', 'priority', 'task_update', 'remark', 'timeline', 'file', 'status_timing', 'action'])
+                ->make(true);
+        }
+
+        // Build filter dropdowns strictly from the user's scoped tasks (no teammate leakage)
+        $scopedBase = ProjectTask::whereHas('project', function ($q) use ($business_id) {
+            $q->where('business_id', $business_id)->whereNull('deleted_at');
+        });
+        \App\Utils\TaskScopeUtil::applyTaskScope($scopedBase, $currentUser, $business_id, 'project_tasks');
+
+        $scopedProjectIds = (clone $scopedBase)
+            ->distinct()
+            ->pluck('project_checklist_id')
+            ->filter()
             ->values()
+            ->all();
+
+        $projects = ! empty($scopedProjectIds)
+            ? ProjectChecklist::where('business_id', $business_id)
+                ->whereIn('id', $scopedProjectIds)
+                ->orderBy('project_name')
+                ->get(['id', 'project_name'])
+            : collect();
+
+        $scopedTaskIds = (clone $scopedBase)->pluck('project_tasks.id')->all();
+        $primaryUserIds = (clone $scopedBase)->whereNotNull('user_id')->pluck('user_id')->all();
+        $pivotUserIds = ! empty($scopedTaskIds)
+            ? \DB::table('project_task_user')->whereIn('project_task_id', $scopedTaskIds)->pluck('user_id')->all()
+            : [];
+        $allScopedUserIds = array_values(array_unique(array_filter(array_map('intval', array_merge($primaryUserIds, $pivotUserIds)))));
+
+        $task_users = ! empty($allScopedUserIds)
+            ? \App\User::whereIn('id', $allScopedUserIds)
+                ->select('id', 'first_name', 'last_name', 'surname')
+                ->orderBy('first_name')
+                ->get()
+                ->mapWithKeys(function ($user) {
+                    $full_name = $user->user_full_name
+                        ?? trim(($user->surname ?? '') . ' ' . ($user->first_name ?? '') . ' ' . ($user->last_name ?? ''));
+                    return [$user->id => $full_name];
+                })
+                ->filter(function ($name) {
+                    return ! empty(trim($name));
+                })
+            : collect();
+
+        $task_tags_for_filter = Schema::hasTable('project_task_tags')
+            ? \App\ProjectTaskTag::where('business_id', $business_id)
+                ->orderBy('name')
+                ->pluck('name', 'id')
+                ->toArray()
+            : [];
+
+        $departments = \App\Category::where('business_id', $business_id)
+            ->where('category_type', 'hrm_department')
+            ->orderBy('name')
+            ->pluck('name', 'id')
             ->toArray();
 
-        $task_users = \App\User::whereIn('id', $task_user_ids)
-            ->select('id', 'first_name', 'last_name', 'surname')
-            ->get()
-            ->mapWithKeys(function ($user) {
-                $full_name = $user->user_full_name
-                    ?? trim(($user->surname ?? '') . ' ' . ($user->first_name ?? '') . ' ' . ($user->last_name ?? ''));
+        $workflowStatusOptions = $this->getTaskWorkflowStatusOptions();
+        $preselectedProjectId = (int) $request->input('project_id', 0);
+        $preselectedStatus = trim((string) $request->input('status', ''));
 
-                return [$user->id => $full_name];
-            })
-            ->filter(function ($name) {
-                return ! empty(trim($name));
-            });
-
-        // Also pass a list of projects for client-side filtering (respecting assignment rules)
-        $projectsQuery = ProjectChecklist::where('business_id', $business_id)
-            ->select(['id', 'project_name'])
-            ->orderBy('created_at', 'desc')
-            ->orderBy('id', 'desc');
-
-        if ($user_role_id == 14) {
-            if (!$currentUser->can('access_all_locations')) {
-                $permitted_locations = $currentUser->permitted_locations($business_id);
-                if ($permitted_locations != 'all' && !empty($permitted_locations)) {
-                    $projectsQuery->where(function ($query) use ($permitted_locations) {
-                        $query->whereIn('created_by', function ($subQuery) use ($permitted_locations) {
-                            $subQuery->select('id')
-                                ->from('users')
-                                ->whereIn('location_id', $permitted_locations);
-                        })->orWhereIn('id', function ($subQuery) use ($permitted_locations) {
-                            $subQuery->select('project_checklist_id')
-                                ->from('project_checklist_user')
-                                ->join('users', 'project_checklist_user.user_id', '=', 'users.id')
-                                ->whereIn('users.location_id', $permitted_locations);
-                        })->orWhereIn('id', function ($subQuery) use ($permitted_locations) {
-                            $subQuery->select('project_checklist_id')
-                                ->from('project_checklist_observer')
-                                ->join('users', 'project_checklist_observer.user_id', '=', 'users.id')
-                                ->whereIn('users.location_id', $permitted_locations);
-                        });
-                    });
-                }
-            }
-        }
-
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
-            $projectsQuery->whereUserIsAssignedOrObserver((int) auth()->id());
-        }
-
-        $projects = $projectsQuery->get();
-
-        return view('project_checklist.tasks_index', compact('tasks', 'projects', 'task_users'));
+        return view('project_checklist.tasks_index', compact(
+            'projects',
+            'task_users',
+            'task_tags_for_filter',
+            'departments',
+            'workflowStatusOptions',
+            'taskScopeMode',
+            'can_export',
+            'can_edit_tasks',
+            'can_delete_tasks',
+            'preselectedProjectId',
+            'preselectedStatus'
+        ));
     }
 
     /**
@@ -3549,36 +3878,13 @@ class ProjectChecklistController extends Controller
             'project.observers',
             'project.tags',
             'project.projectLead',
+            'users',
             'assignedUser.department',
             'tags',
         ])->findOrFail($task_id);
 
-        if (! $task->project || $task->project->business_id != $business_id) {
+        if (! \App\Utils\TaskScopeUtil::canUserAccessTask($task, $currentUser, (int) $business_id)) {
             abort(403, 'Unauthorized action.');
-        }
-
-        if (! auth()->user()->can('project_checklist.view_all') && $user_role_id != 14) {
-            $is_project_creator = (int) ($task->project->created_by ?? 0) === (int) $current_user_id;
-            $is_project_lead = (int) ($task->project->project_lead_id ?? 0) === (int) $current_user_id;
-            $is_project_assigned = $task->project->users->contains('id', $current_user_id);
-            $is_project_observer = $task->project->observers->contains('id', $current_user_id);
-            $is_task_primary_assignee = (int) ($task->user_id ?? 0) === (int) $current_user_id;
-            $is_task_multi_assignee = $task->users->contains('id', $current_user_id);
-
-            if (! ($is_project_creator || $is_project_lead || $is_project_assigned || $is_project_observer || $is_task_primary_assignee || $is_task_multi_assignee)) {
-                abort(403, 'Unauthorized action.');
-            }
-        }
-
-        if ($user_role_id == 14 && ! $currentUser->can('access_all_locations')) {
-            $permitted_locations = $currentUser->permitted_locations($business_id);
-            if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
-                $assignee = $task->assignedUser;
-                if ($assignee && $assignee->location_id !== null
-                    && ! in_array((int) $assignee->location_id, array_map('intval', (array) $permitted_locations), true)) {
-                    abort(403, 'Unauthorized action.');
-                }
-            }
         }
 
         $timelineComments = collect();
@@ -3800,70 +4106,13 @@ class ProjectChecklistController extends Controller
      */
     public function exportAllProjectTasksExcel(Request $request)
     {
-        if (! auth()->user()->can('project_task.view') && ! auth()->user()->can('project_task.create')) {
+        $current_user = auth()->user();
+        $business_id = (int) $request->session()->get('user.business_id');
+        if (! $current_user->can('project_task.view') || ! \App\Utils\TaskScopeUtil::canExportTasks($current_user, $business_id)) {
             abort(403, 'Unauthorized action.');
         }
 
-        $business_id = $request->session()->get('user.business_id');
-        $current_user = auth()->user();
-        $user_id = (int) $current_user->id;
-
-        $query = ProjectTask::with(['project', 'assignedUser', 'users'])
-            ->whereHas('project', function ($q) use ($business_id) {
-                $q->where('business_id', $business_id)->whereNull('deleted_at');
-            })
-            ->orderBy('created_at', 'desc')
-            ->orderBy('id', 'desc');
-
-        if (! $current_user->can('project_checklist.view_all') && ! $current_user->can('superadmin')) {
-            $query->where(function ($q) use ($user_id) {
-                $q->where('project_tasks.user_id', $user_id)
-                    ->orWhereHas('users', function ($uq) use ($user_id) {
-                        $uq->where('users.id', $user_id);
-                    })
-                    ->orWhereHas('project', function ($pq) use ($user_id) {
-                        $pq->where('created_by', $user_id)
-                            ->orWhere('project_lead_id', $user_id)
-                            ->orWhereHas('users', function ($puq) use ($user_id) {
-                                $puq->where('users.id', $user_id);
-                            })
-                            ->orWhereHas('observers', function ($poq) use ($user_id) {
-                                $poq->where('users.id', $user_id);
-                            });
-                    });
-            });
-        }
-
-        if ($request->filled('project_name')) {
-            $project_name = trim((string) $request->input('project_name'));
-            $query->whereHas('project', function ($q) use ($project_name) {
-                $q->where('project_name', $project_name);
-            });
-        }
-
-        if ($request->filled('status')) {
-            $status = strtolower(trim((string) $request->input('status')));
-            if ($status === 'completed' || $status === 'complete') {
-                $query->where('status', 1);
-            } elseif ($status === 'pending' || $status === 'incomplete') {
-                $query->where(function ($q) {
-                    $q->where('status', 0)->orWhereNull('status');
-                });
-            }
-        }
-
-        $tasks = $query->get();
-
-        if ($request->filled('assign_to')) {
-            $assign_to = mb_strtolower(trim((string) $request->input('assign_to')));
-            $tasks = $tasks->filter(function ($t) use ($assign_to) {
-                $u = $t->assignedUser;
-                $name = $u ? trim(($u->surname ?? '') . ' ' . ($u->first_name ?? '') . ' ' . ($u->last_name ?? '')) : '';
-
-                return mb_strtolower($name) === $assign_to;
-            })->values();
-        }
-
+        $tasks = $this->buildAllTasksQuery($request, $current_user, $business_id)->get();
         $filename = 'All_Tasks_List_' . date('Ymd_His') . '.xlsx';
 
         return Excel::download(new ProjectTasksListExport($tasks, 'All Tasks'), $filename);

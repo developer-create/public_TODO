@@ -234,7 +234,7 @@ class AdminSidebarMenu
             }
 
             // Projects & Tasks
-            if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create') || auth()->user()->can('project_task.create')) {
+            if (auth()->user()->can('project_checklist.view') || auth()->user()->can('project_checklist.create') || auth()->user()->can('project_task.view') || auth()->user()->can('project_task.create')) {
                 $menu->dropdown(
                     __('Projects'),
                     function ($sub) {
@@ -248,6 +248,13 @@ class AdminSidebarMenu
                                 action([\App\Http\Controllers\ProjectChecklistController::class, 'index']),
                                 __('Project Checklist'),
                                 ['icon' => 'fa fas fa-list', 'active' => request()->segment(1) == 'project-checklists' && request()->segment(2) == null]
+                            );
+                        }
+                        if (auth()->user()->can('project_task.view')) {
+                            $sub->url(
+                                action([\App\Http\Controllers\ProjectChecklistController::class, 'tasksIndex']),
+                                __('All Tasks'),
+                                ['icon' => 'fa fas fa-tasks', 'active' => request()->segment(1) == 'project-tasks']
                             );
                         }
                         if (auth()->user()->can('project_task.create')) {
