@@ -88,6 +88,7 @@
             loaded: false,
             loading: false,
             projectsMap: {},
+            allUsers: [],
             userMeta: {},
             krasByDesignation: {},
             kpisByKra: {},
@@ -185,6 +186,51 @@
             if (!canComplete && $statusSel.val() === 'complete') {
                 $statusSel.val('incomplete');
             }
+        }
+
+        function syncGlobalUsersByProject() {
+            var projId = String($('#global_project_checklist_id').val() || '');
+            var projMeta = projId ? (state.projectsMap[projId] || null) : null;
+            var $users = $('#global_task_user_ids');
+            if (!$users.length) return;
+
+            var prevSelected = ($users.val() || []).map(function(v) { return String(v); });
+            var usersToShow = [];
+
+            if (projMeta && Array.isArray(projMeta.user_ids) && projMeta.user_ids.length > 0) {
+                var allowedSet = {};
+                projMeta.user_ids.forEach(function(uid) {
+                    allowedSet[String(uid)] = true;
+                });
+                usersToShow = (state.allUsers || []).filter(function(u) {
+                    return !!allowedSet[String(u.id)];
+                });
+            } else if (projMeta) {
+                // Fallback when the selected project has no explicitly assigned users
+                usersToShow = state.allUsers || [];
+            } else {
+                // Before a project is selected, keep only the logged-in user (if available) until project is chosen
+                var curStr = state.currentUserId ? String(state.currentUserId) : '';
+                usersToShow = curStr
+                    ? (state.allUsers || []).filter(function(u) { return String(u.id) === curStr; })
+                    : [];
+            }
+
+            var validIdsMap = {};
+            $users.empty();
+            usersToShow.forEach(function(u) {
+                validIdsMap[String(u.id)] = true;
+                $users.append($('<option>', { value: u.id, text: u.name }));
+            });
+
+            var nextSelected = prevSelected.filter(function(uid) { return !!validIdsMap[uid]; });
+            if (!nextSelected.length && state.currentUserId && validIdsMap[String(state.currentUserId)]) {
+                nextSelected = [String(state.currentUserId)];
+            }
+            $users.val(nextSelected).trigger('change.select2');
+
+            syncGlobalDeptAndKras();
+            toggleGlobalTemplateDropdown();
         }
 
         function populateGlobalKpis(kraName) {
@@ -368,6 +414,7 @@
 
         function applyQuickCreatePayload(resp) {
             state.projectsMap = {};
+            state.allUsers = resp.users || [];
             state.userMeta = resp.task_user_meta || {};
             state.krasByDesignation = resp.kras_by_designation || {};
             state.currentUserId = resp.current_user_id || null;
@@ -379,15 +426,6 @@
                 $proj.append($('<option>', { value: p.id, text: p.name }));
             });
 
-            var $users = $('#global_task_user_ids');
-            $users.empty();
-            (resp.users || []).forEach(function(u) {
-                $users.append($('<option>', { value: u.id, text: u.name }));
-            });
-            if (state.currentUserId) {
-                $users.val([String(state.currentUserId)]);
-            }
-
             var $tags = $('#global_task_tag_names');
             $tags.empty();
             (resp.tags || []).forEach(function(t) {
@@ -396,9 +434,8 @@
             });
 
             initGlobalSelects();
-            syncGlobalDeptAndKras();
+            syncGlobalUsersByProject();
             syncGlobalStatusByProject();
-            toggleGlobalTemplateDropdown();
             toggleGlobalTemplateFields();
             populateRefLinks($('#global_template_graphics_reference_links_wrap'), 'template_graphics_reference_links[]', ['']);
             populateRefLinks($('#global_template_content_reference_links_wrap'), 'template_content_reference_links[]', ['']);
@@ -446,9 +483,8 @@
                     $('#global_task_user_ids').val([String(state.currentUserId)]);
                 }
                 initGlobalSelects();
-                syncGlobalDeptAndKras();
+                syncGlobalUsersByProject();
                 syncGlobalStatusByProject();
-                toggleGlobalTemplateDropdown();
                 toggleGlobalTemplateFields();
                 populateRefLinks($('#global_template_graphics_reference_links_wrap'), 'template_graphics_reference_links[]', ['']);
                 populateRefLinks($('#global_template_content_reference_links_wrap'), 'template_content_reference_links[]', ['']);
@@ -460,7 +496,10 @@
             setGlobalSaving(false);
         });
 
-        $(document).on('change', '#global_project_checklist_id', syncGlobalStatusByProject);
+        $(document).on('change', '#global_project_checklist_id', function() {
+            syncGlobalStatusByProject();
+            syncGlobalUsersByProject();
+        });
         $(document).on('change select2:select select2:unselect', '#global_task_user_ids', function() {
             syncGlobalDeptAndKras();
             toggleGlobalTemplateDropdown();
@@ -562,12 +601,7 @@
                             $('#global_add_workflow_status').val('incomplete');
                             $('#global_project_checklist_id').val('').trigger('change');
                             $('#global_task_tag_names').val(null).trigger('change');
-                            if (state.currentUserId) {
-                                $('#global_task_user_ids').val([String(state.currentUserId)]).trigger('change');
-                            } else {
-                                $('#global_task_user_ids').val(null).trigger('change');
-                            }
-                            toggleGlobalTemplateDropdown();
+                            syncGlobalUsersByProject();
                             toggleGlobalTemplateFields();
                             populateRefLinks($('#global_template_graphics_reference_links_wrap'), 'template_graphics_reference_links[]', ['']);
                             populateRefLinks($('#global_template_content_reference_links_wrap'), 'template_content_reference_links[]', ['']);

@@ -2373,23 +2373,14 @@ class ProjectChecklistController extends Controller
         $is_admin = $current_user->hasRole('Admin#'.$business_id) || $current_user->can('superadmin') || $user_role_id === 14;
 
         $projectsQuery = ProjectChecklist::where('business_id', $business_id)
-            ->with(['observers:id'])
+            ->with([
+                'observers:id',
+                'users' => function ($uq) {
+                    $uq->active()->notLeft()->select('users.id');
+                },
+            ])
             ->orderBy('project_name');
         $this->applyProjectVisibilityScope($projectsQuery, $business_id);
-
-        $projects = $projectsQuery->get(['id', 'project_name', 'project_lead_id'])
-            ->map(function ($proj) use ($is_admin, $current_user_id) {
-                $can_complete = $is_admin
-                    || ((int) ($proj->project_lead_id ?? 0) === $current_user_id)
-                    || $proj->observers->contains('id', $current_user_id);
-
-                return [
-                    'id' => (int) $proj->id,
-                    'name' => (string) $proj->project_name,
-                    'can_complete' => $can_complete,
-                ];
-            })
-            ->values();
 
         $usersQuery = User::where('business_id', $business_id)
             ->user()
@@ -2415,6 +2406,35 @@ class ProjectChecklistController extends Controller
             })
             ->filter(function ($u) {
                 return $u['name'] !== '';
+            })
+            ->values();
+
+        $allowedUserIdLookup = array_flip($usersList->pluck('id')->all());
+
+        $projects = $projectsQuery->get(['id', 'project_name', 'project_lead_id'])
+            ->map(function ($proj) use ($is_admin, $current_user_id, $allowedUserIdLookup) {
+                $can_complete = $is_admin
+                    || ((int) ($proj->project_lead_id ?? 0) === $current_user_id)
+                    || $proj->observers->contains('id', $current_user_id);
+
+                $projectUserIds = $proj->users
+                    ->pluck('id')
+                    ->map(function ($uid) {
+                        return (int) $uid;
+                    })
+                    ->filter(function ($uid) use ($allowedUserIdLookup) {
+                        return $uid > 0 && isset($allowedUserIdLookup[$uid]);
+                    })
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                return [
+                    'id' => (int) $proj->id,
+                    'name' => (string) $proj->project_name,
+                    'can_complete' => $can_complete,
+                    'user_ids' => $projectUserIds,
+                ];
             })
             ->values();
 
