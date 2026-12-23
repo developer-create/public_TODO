@@ -31,7 +31,7 @@ class AdminSidebarMenu
             $moduleUtil = new ModuleUtil();
 
             //Alerts (top of left sidebar for every employee & user)
-            $alerts_unread_count = auth()->check() ? auth()->user()->unreadNotifications()->count() : 0;
+            $alerts_unread_count = auth()->check() ? \App\Utils\AlertVisibilityUtil::countVisibleUnread(auth()->user()) : 0;
             $alerts_badge_class = $alerts_unread_count > 0 ? 'label-warning' : 'label-default';
             $alerts_title = 'Alerts <span class="label ' . $alerts_badge_class . ' pull-right akalp-alerts-sidebar-badge" style="font-size:11px;padding:2px 6px;border-radius:6px;margin-top:2px;">' . $alerts_unread_count . '</span>';
             $menu->url(action([\App\Http\Controllers\AlertsController::class, 'index']), $alerts_title, ['icon' => 'fa fas fa-bell', 'active' => request()->segment(1) == 'alerts'])->order(4);

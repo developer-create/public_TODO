@@ -1112,7 +1112,23 @@ class HomeController extends Controller
         if (request()->input('page') == 1) {
             $user->unreadNotifications()->update(['read_at' => now()]);
         }
+
+        $visibilityCtx = \App\Utils\AlertVisibilityUtil::buildRestrictionContext($user);
         $notifications_data = $this->commonUtil->parseNotifications($notifications);
+        if (! empty($visibilityCtx['restricted'])) {
+            $rawItems = $notifications instanceof \Illuminate\Pagination\AbstractPaginator
+                ? $notifications->getCollection()->values()
+                : collect($notifications)->values();
+            $filtered = [];
+            foreach (array_values((array) $notifications_data) as $idx => $parsed) {
+                $raw = $rawItems->get($idx);
+                if ($raw && ! \App\Utils\AlertVisibilityUtil::isNotificationVisibleToUser($raw, $parsed, $visibilityCtx)) {
+                    continue;
+                }
+                $filtered[] = $parsed;
+            }
+            $notifications_data = $filtered;
+        }
 
         return view('layouts.partials.notification_list', compact('notifications_data'));
     }
@@ -1129,27 +1145,7 @@ class HomeController extends Controller
             return ['total_unread' => 0, 'notification_html' => '', 'latest' => null];
         }
 
-        $unreadQuery = $user->unreadNotifications();
-        $total_unread = (clone $unreadQuery)->count();
-        $latestRaw = (clone $unreadQuery)->orderBy('created_at', 'DESC')->first();
-
-        $latest = null;
-        if ($latestRaw) {
-            $parsed = $this->commonUtil->parseNotifications(collect([$latestRaw]));
-            $firstParsed = $parsed[0] ?? null;
-            $latest = [
-                'id' => (string) $latestRaw->id,
-                'msg' => $firstParsed ? strip_tags((string) ($firstParsed['msg'] ?? '')) : 'You have a new notification.',
-                'link' => $firstParsed['link'] ?? '#',
-                'created_at' => $firstParsed['created_at'] ?? 'Just now',
-            ];
-        }
-
-        return [
-            'total_unread' => $total_unread,
-            'notification_html' => '',
-            'latest' => $latest,
-        ];
+        return \App\Utils\AlertVisibilityUtil::getVisibleUnreadSummary($user, $this->commonUtil);
     }
 
     private function __chartOptions($title)

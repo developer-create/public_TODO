@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Utils;
+
+use App\ProjectTask;
+use App\User;
+
+class AlertVisibilityUtil
+{
+    /**
+     * Determine whether a user's project/task alerts are restricted strictly to assigned tasks.
+     */
+    public static function isUserRestrictedToAssignedTasks(User $user): bool
+    {
+        $isAdmin = $user->can('superadmin')
+            || $user->hasRole('Admin#' . $user->business_id)
+            || $user->roles()->where('name', 'like', 'Admin#%')->exists();
+
+        return ! $isAdmin && $user->can('project_checklist.view_my_assigned_tasks');
+    }
+
+    /**
+     * Build cached task-restriction context for a user (runs DB queries only when restricted).
+     */
+    public static function buildRestrictionContext(User $user): array
+    {
+        $restricted = self::isUserRestrictedToAssignedTasks($user);
+        $taskIds = [];
+        $taskNames = [];
+
+        if ($restricted) {
+            $uid = (int) $user->id;
+            $myTasks = ProjectTask::where('user_id', $uid)
+                ->orWhereHas('users', function ($uq) use ($uid) {
+                    $uq->where('users.id', $uid);
+                })
+                ->get(['id', 'task_name']);
+
+            $taskIds = $myTasks->pluck('id')->flip()->all();
+            $taskNames = $myTasks->pluck('task_name')
+                ->filter()
+                ->map(function ($n) {
+                    return mb_strtolower(trim((string) $n));
+                })
+                ->unique()
+                ->values()
+                ->all();
+        }
+
+        return [
+            'restricted' => $restricted,
+            'task_ids' => $taskIds,
+            'task_names' => $taskNames,
+        ];
+    }
+
+    /**
+     * Check whether a single database notification should be visible in badges, toasts, and Alerts feed.
+     */
+    public static function isNotificationVisibleToUser($rawNotification, ?array $parsed, array $ctx): bool
+    {
+        $data = is_array($rawNotification->data) ? $rawNotification->data : [];
+        $rawMsgHtml = $parsed['msg'] ?? ($data['msg'] ?? '');
+        $plainMsg = trim(preg_replace('/\s+/', ' ', strip_tags((string) $rawMsgHtml)));
+        if ($plainMsg === '') {
+            return false;
+        }
+
+        if (empty($ctx['restricted'])) {
+            return true;
+        }
+
+        $link = (string) ($parsed['link'] ?? ($data['link'] ?? '#'));
+        $link = preg_replace('#/project-checklist/(\d+)#', '/project-checklists/$1', $link);
+
+        $alertTaskId = (int) ($data['project_task_id'] ?? 0);
+        if ($alertTaskId <= 0 && preg_match('#/project-tasks/(\d+)#', $link, $tm)) {
+            $alertTaskId = (int) $tm[1];
+        }
+
+        if ($alertTaskId > 0) {
+            return isset($ctx['task_ids'][$alertTaskId]);
+        }
+
+        if (preg_match('#/project-checklists/\d+#', $link)) {
+            $lowPlain = mb_strtolower($plainMsg);
+            foreach ($ctx['task_names'] as $tName) {
+                if ($tName !== '' && mb_strpos($lowPlain, $tName) !== false) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Get exact visible unread count and latest visible unread notification for badges and toasts.
+     */
+    public static function getVisibleUnreadSummary(User $user, ?Util $commonUtil = null): array
+    {
+        $commonUtil = $commonUtil ?: app(Util::class);
+        $ctx = self::buildRestrictionContext($user);
+
+        if (empty($ctx['restricted'])) {
+            $unreadQuery = $user->unreadNotifications();
+            $totalUnread = (clone $unreadQuery)->count();
+            $latestRaw = (clone $unreadQuery)->orderBy('created_at', 'DESC')->first();
+            $latest = null;
+            if ($latestRaw) {
+                $parsed = $commonUtil->parseNotifications(collect([$latestRaw]));
+                $firstParsed = $parsed[0] ?? null;
+                $latest = [
+                    'id' => (string) $latestRaw->id,
+                    'msg' => $firstParsed ? strip_tags((string) ($firstParsed['msg'] ?? '')) : 'You have a new notification.',
+                    'link' => $firstParsed['link'] ?? '#',
+                    'created_at' => $firstParsed['created_at'] ?? 'Just now',
+                ];
+            }
+
+            return [
+                'total_unread' => $totalUnread,
+                'latest' => $latest,
+            ];
+        }
+
+        $unreadRaws = $user->unreadNotifications()->orderBy('created_at', 'DESC')->get();
+        if ($unreadRaws->isEmpty()) {
+            return ['total_unread' => 0, 'latest' => null];
+        }
+
+        $parsedList = $commonUtil->parseNotifications($unreadRaws);
+        $totalUnread = 0;
+        $latest = null;
+
+        foreach ($unreadRaws as $idx => $raw) {
+            $parsed = $parsedList[$idx] ?? null;
+            if (! self::isNotificationVisibleToUser($raw, $parsed, $ctx)) {
+                continue;
+            }
+            $totalUnread++;
+            if ($latest === null) {
+                $latest = [
+                    'id' => (string) $raw->id,
+                    'msg' => $parsed ? strip_tags((string) ($parsed['msg'] ?? '')) : 'You have a new notification.',
+                    'link' => $parsed['link'] ?? '#',
+                    'created_at' => $parsed['created_at'] ?? 'Just now',
+                ];
+            }
+        }
+
+        return [
+            'total_unread' => $totalUnread,
+            'latest' => $latest,
+        ];
+    }
+
+    /**
+     * Convenience helper for sidebar badge count.
+     */
+    public static function countVisibleUnread(User $user, ?Util $commonUtil = null): int
+    {
+        return (int) (self::getVisibleUnreadSummary($user, $commonUtil)['total_unread'] ?? 0);
+    }
+}

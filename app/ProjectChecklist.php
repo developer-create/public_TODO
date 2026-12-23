@@ -213,24 +213,42 @@ class ProjectChecklist extends Model
     }
 
     /**
-     * Strictly return only user IDs actively involved in this project
-     * (Project Lead, Project Assignees, Project Observers, and optional Task Assignees).
-     * Excludes uninvolved managers/creators so no one outside the project receives alerts.
+     * Return user IDs actively involved in this project/task.
+     * When a specific task is supplied, project members restricted to "my assigned tasks"
+     * are only included if they are actually assigned to that task.
      */
     public function getInvolvedUserIds(?\App\ProjectTask $task = null): array
     {
-        $ids = array_merge(
+        $projectMemberIds = array_values(array_unique(array_filter(array_map('intval', array_merge(
             [(int) $this->project_lead_id],
             $this->users()->pluck('users.id')->toArray(),
             $this->observers()->pluck('users.id')->toArray()
-        );
+        )))));
 
-        if ($task) {
-            $ids[] = (int) $task->user_id;
-            $ids = array_merge($ids, $task->users()->pluck('users.id')->toArray());
+        if (! $task) {
+            return $projectMemberIds;
         }
 
-        return array_values(array_unique(array_filter(array_map('intval', $ids))));
+        $taskAssigneeIds = array_values(array_unique(array_filter(array_map('intval', array_merge(
+            [(int) $task->user_id],
+            $task->users()->pluck('users.id')->toArray()
+        )))));
+
+        $extraMemberIds = array_values(array_diff($projectMemberIds, $taskAssigneeIds));
+        if (! empty($extraMemberIds)) {
+            $extraUsers = \App\User::whereIn('id', $extraMemberIds)->get();
+            $filteredExtraIds = [];
+            foreach ($extraUsers as $member) {
+                if (! \App\Utils\AlertVisibilityUtil::isUserRestrictedToAssignedTasks($member)) {
+                    $filteredExtraIds[] = (int) $member->id;
+                }
+            }
+            $projectMemberIds = array_values(array_unique(array_merge($taskAssigneeIds, $filteredExtraIds)));
+        } else {
+            $projectMemberIds = $taskAssigneeIds;
+        }
+
+        return $projectMemberIds;
     }
 
     /**
