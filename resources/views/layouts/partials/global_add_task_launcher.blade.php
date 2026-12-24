@@ -209,11 +209,8 @@
                 // Fallback when the selected project has no explicitly assigned users
                 usersToShow = state.allUsers || [];
             } else {
-                // Before a project is selected, keep only the logged-in user (if available) until project is chosen
-                var curStr = state.currentUserId ? String(state.currentUserId) : '';
-                usersToShow = curStr
-                    ? (state.allUsers || []).filter(function(u) { return String(u.id) === curStr; })
-                    : [];
+                // Before a project is selected, keep Assigned To empty until user picks a project
+                usersToShow = [];
             }
 
             var validIdsMap = {};

@@ -21,8 +21,8 @@ return new class extends Migration
             });
 
             // Best-effort backfill for tasks synced from Essentials To-Do items.
-            if (Schema::hasTable('essentials_todos') && Schema::hasColumn('essentials_todos', 'created_by')) {
-                DB::statement('UPDATE project_tasks pt INNER JOIN essentials_todos t ON t.id = pt.todo_id SET pt.created_by = t.created_by WHERE pt.created_by IS NULL AND t.created_by IS NOT NULL');
+            if (Schema::hasTable('essentials_to_dos') && Schema::hasColumn('essentials_to_dos', 'created_by')) {
+                DB::statement('UPDATE project_tasks pt INNER JOIN essentials_to_dos t ON t.id = pt.todo_id SET pt.created_by = t.created_by WHERE pt.created_by IS NULL AND t.created_by IS NOT NULL');
             }
         }
 
