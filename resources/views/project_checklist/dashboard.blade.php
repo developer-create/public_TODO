@@ -459,6 +459,7 @@
                         <thead>
                             <tr>
                                 <th>@lang('Project')</th>
+                                <th>@lang('Priority')</th>
                                 <th>@lang('Status')</th>
                                 <th>@lang('Tasks Progress')</th>
                                 <th>@lang('Project Lead')</th>
@@ -483,6 +484,7 @@
                                             {{ $proj->project_name }}
                                         </a>
                                     </td>
+                                    <td>{!! \App\ProjectChecklist::renderPriorityBadge($proj->priority ?? 'medium') !!}</td>
                                     <td><span class="label {{ $statusBadge }}">{{ $statusText }}</span></td>
                                     <td>{{ $pDone }} / {{ $pTotal }} ({{ $pPct }}%)</td>
                                     <td>{{ optional($proj->projectLead)->user_full_name ?? '-' }}</td>
@@ -490,7 +492,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="5" class="text-center text-muted">@lang('No projects assigned to you yet')</td>
+                                    <td colspan="6" class="text-center text-muted">@lang('No projects assigned to you yet')</td>
                                 </tr>
                             @endforelse
                         </tbody>

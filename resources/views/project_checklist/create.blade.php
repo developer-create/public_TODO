@@ -93,6 +93,12 @@
                                 {!! Form::select('assigned_users[]', App\User::forDropdown(session('user.business_id'), false), null, ['class' => 'form-control select2', 'multiple']) !!}
                             </div>
                         </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                {!! Form::label('priority', __('Priority')) !!}
+                                {!! Form::select('priority', array_map(function ($lbl) { return __($lbl); }, \App\ProjectChecklist::PRIORITY_OPTIONS), 'medium', ['class' => 'form-control select2', 'style' => 'width:100%;']) !!}
+                            </div>
+                        </div>
                     </div>
                     <div class="row">
                         <div class="col-md-6">

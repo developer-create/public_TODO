@@ -18,6 +18,49 @@ class ProjectChecklist extends Model
         'Cancelled',
     ];
 
+    public const PRIORITY_OPTIONS = [
+        'urgent' => 'Urgent',
+        'high' => 'High',
+        'medium' => 'Medium',
+        'low' => 'Low',
+    ];
+
+    /**
+     * Normalize project priority value to a canonical lowercase key.
+     */
+    public static function sanitizePriority($value): string
+    {
+        $key = strtolower(trim((string) $value));
+
+        return array_key_exists($key, self::PRIORITY_OPTIONS) ? $key : 'medium';
+    }
+
+    /**
+     * Return label, Bootstrap badge class, and hex color for a project's priority.
+     */
+    public static function priorityMeta($value): array
+    {
+        $key = self::sanitizePriority($value);
+        $map = [
+            'urgent' => ['key' => 'urgent', 'label' => 'Urgent', 'badge' => 'label-danger', 'color' => '#d9534f'],
+            'high' => ['key' => 'high', 'label' => 'High', 'badge' => 'label-warning', 'color' => '#f39c12'],
+            'medium' => ['key' => 'medium', 'label' => 'Medium', 'badge' => 'label-info', 'color' => '#00c0ef'],
+            'low' => ['key' => 'low', 'label' => 'Low', 'badge' => 'label-success', 'color' => '#00a65a'],
+        ];
+
+        return $map[$key];
+    }
+
+    /**
+     * Render standardized HTML priority badge for tables and views.
+     */
+    public static function renderPriorityBadge($value): string
+    {
+        $meta = self::priorityMeta($value);
+
+        return '<span class="label ' . $meta['badge'] . '">' . e(__($meta['label'])) . '</span>';
+    }
+
     /**
      * The attributes that aren't mass assignable.
      *

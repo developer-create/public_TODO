@@ -38,6 +38,7 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
             return [
                 'Serial Number',
                 'Project Name',
+                'Project Priority',
                 'Task Name',
                 'Task Status',
                 'Task Start Date',
@@ -51,6 +52,7 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
         return [
             'Serial Number',
             'Project Name',
+            'Project Priority',
             'Project Status',
             'Project Start Date',
             'Project End Date',
@@ -67,6 +69,7 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
         foreach ($this->projects as $project) {
             $statusData = method_exists($project, 'getProjectStatus') ? $project->getProjectStatus() : ['old_status' => '-'];
             $projectStatus = $project->manual_status ?: ($statusData['old_status'] ?? '-');
+            $projectPriority = \App\ProjectChecklist::priorityMeta($project->priority ?? 'medium')['label'] ?? 'Medium';
 
             $projectStartDate = $project->start_date
                 ? \Carbon\Carbon::parse($project->start_date)->format('d-m-Y')
@@ -107,6 +110,7 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                     $rows[] = [
                         $sr++,
                         (string) ($project->project_name ?? '-'),
+                        (string) $projectPriority,
                         (string) ($task->task_name ?? '-'),
                         (string) $taskStatus,
                         $taskStartDate,
@@ -117,15 +121,31 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                     ];
                 }
             } else {
-                $rows[] = [
-                    $sr++,
-                    (string) ($project->project_name ?? '-'),
-                    $this->includeTasks ? '-' : (string) $projectStatus,
-                    $this->includeTasks ? '-' : $projectStartDate,
-                    $this->includeTasks ? '-' : $projectEndDate,
-                    $this->includeTasks ? '-' : ($owner !== '' ? $owner : '-'),
-                    $this->includeTasks ? '-' : (string) $remark,
-                ];
+                if ($this->includeTasks) {
+                    $rows[] = [
+                        $sr++,
+                        (string) ($project->project_name ?? '-'),
+                        (string) $projectPriority,
+                        '-',
+                        '-',
+                        '-',
+                        '-',
+                        '-',
+                        '-',
+                        '-',
+                    ];
+                } else {
+                    $rows[] = [
+                        $sr++,
+                        (string) ($project->project_name ?? '-'),
+                        (string) $projectPriority,
+                        (string) $projectStatus,
+                        $projectStartDate,
+                        $projectEndDate,
+                        $owner !== '' ? $owner : '-',
+                        (string) $remark,
+                    ];
+                }
             }
         }
 
@@ -158,31 +178,33 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
             return [
                 'A' => 15,
                 'B' => 30,
-                'C' => 35,
-                'D' => 18,
+                'C' => 16,
+                'D' => 35,
                 'E' => 18,
                 'F' => 18,
                 'G' => 18,
-                'H' => 28,
-                'I' => 40,
+                'H' => 18,
+                'I' => 28,
+                'J' => 40,
             ];
         }
 
         return [
             'A' => 15,
             'B' => 34,
-            'C' => 18,
+            'C' => 16,
             'D' => 18,
             'E' => 18,
-            'F' => 26,
-            'G' => 40,
+            'F' => 18,
+            'G' => 26,
+            'H' => 40,
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
         $totalRows = max($this->rowCount, 1) + 1;
-        $lastColumn = $this->includeTasks ? 'I' : 'G';
+        $lastColumn = $this->includeTasks ? 'J' : 'H';
 
         $sheet->getRowDimension(1)->setRowHeight(26);
         $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([
@@ -217,7 +239,7 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
 
         $sheet->getStyle("A1:A{$totalRows}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         if ($this->includeTasks) {
-            $sheet->getStyle("E2:G{$totalRows}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("F2:H{$totalRows}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         }
 
         return [];

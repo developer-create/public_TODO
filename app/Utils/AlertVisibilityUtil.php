@@ -12,14 +12,13 @@ class AlertVisibilityUtil
      */
     public static function isUserRestrictedToAssignedTasks(User $user): bool
     {
-        $isAdmin = $user->can('superadmin')
-            || $user->hasRole('Admin#' . $user->business_id)
-            || $user->roles()->where('name', 'like', 'Admin#%')->exists();
+        $mode = TaskScopeUtil::getTaskScopeMode($user, (int) $user->business_id);
+        if (! in_array($mode, ['assigned', 'assigned_and_created'], true)) {
+            return false;
+        }
 
-        return ! $isAdmin && (
-            $user->can('project_checklist.view_my_assigned_tasks')
-            || $user->can('project_checklist.view_my_and_created_tasks')
-        );
+        return $user->can('project_checklist.view_my_assigned_tasks')
+            || $user->can('project_checklist.view_my_and_created_tasks');
     }
 
     /**
@@ -27,13 +26,14 @@ class AlertVisibilityUtil
      */
     public static function buildRestrictionContext(User $user): array
     {
+        $mode = TaskScopeUtil::getTaskScopeMode($user, (int) $user->business_id);
         $restricted = self::isUserRestrictedToAssignedTasks($user);
         $taskIds = [];
         $taskNames = [];
 
         if ($restricted) {
             $uid = (int) $user->id;
-            $includeCreated = $user->can('project_checklist.view_my_and_created_tasks')
+            $includeCreated = ($mode === 'assigned_and_created')
                 && \Illuminate\Support\Facades\Schema::hasColumn('project_tasks', 'created_by');
             $myTasks = ProjectTask::where(function ($q) use ($uid, $includeCreated) {
                 $q->where('user_id', $uid)

@@ -213,6 +213,17 @@
                                 </select>
                             </div>
                         </div>
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label>@lang('Filter by Priority')</label>
+                                <select class="form-control select2" id="priority_filter" style="width: 100%;">
+                                    <option value="">@lang('All Priorities')</option>
+                                    @foreach(\App\ProjectChecklist::PRIORITY_OPTIONS as $pKey => $pLabel)
+                                        <option value="{{ $pKey }}">{{ __($pLabel) }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -273,6 +284,7 @@
                             <th>@lang('Created By')</th>
                             <th>@lang('Created At')</th>
                             <th>@lang('Project Status')</th>
+                            <th>@lang('Priority')</th>
                             <th style="width: 100%;">@lang('Project Progress')</th>
                             <th>@lang('Action')</th>
                         </tr>
@@ -280,6 +292,7 @@
                     <tbody>
                         @foreach($projects as $project)
                             @php
+                                $normalizedPriority = \App\ProjectChecklist::sanitizePriority($project->priority ?? 'medium');
                                 // Calculate progress
                                 $total_tasks = $project->tasks->count();
                                 if ($total_tasks == 0) {
@@ -304,7 +317,7 @@
                                     $progress_color = '#5CB7E8'; // Medium progress
                                 }
                             @endphp
-                            <tr>
+                            <tr data-priority="{{ $normalizedPriority }}">
                                 <td><span class="label label-primary">{{ $project->project_code }}</span></td>
                                 <td style="word-wrap: break-word; overflow-wrap: break-word; max-width: 180px;" data-project-name="{{ mb_strtolower((string) $project->project_name) }}">
                                     <a href="{{ action([\App\Http\Controllers\ProjectChecklistController::class, 'show'], [$project->id]) }}" style="color: #337ab7; font-weight: 600; text-decoration: none;" title="@lang('messages.view')">
@@ -405,6 +418,9 @@
                                     @else
                                         <span class="label label-{{ $statusData['badge_color'] ?? 'primary' }}">{{ $displayStatus }}</span>
                                     @endif
+                                </td>
+                                <td data-priority="{{ $normalizedPriority }}">
+                                    {!! \App\ProjectChecklist::renderPriorityBadge($normalizedPriority) !!}
                                 </td>
                                 <td>
                                     <div class="progress" style="height: 25px; margin-bottom: 0; border: 1px solid #000;">
@@ -666,6 +682,7 @@
                     'name' => $project->project_name,
                     'old_status' => $statusData['old_status'],
                     'extra_status' => $statusData['extra_status'],
+                    'priority_badge' => \App\ProjectChecklist::renderPriorityBadge($project->priority ?? 'medium'),
                     'progress' => $progress,
                     'progress_color' => $progress_color,
                     'start_date' => $project->start_date ? display_format_date($project->start_date) : null,
@@ -721,7 +738,8 @@
                     }
                     
                     var cardHtml = '<div class="kanban-card" data-project-id="' + project.id + '" style="background: white; border: 1px solid #ddd; border-radius: 5px; padding: 12px; margin-bottom: 10px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.1); word-wrap: break-word; overflow-wrap: break-word;">' +
-                        '<h4 style="margin-top: 0; margin-bottom: 8px; font-size: 14px; font-weight: bold; word-wrap: break-word; overflow-wrap: break-word; line-height: 1.4;">' + wrappedName + '</h4>' +
+                        '<h4 style="margin-top: 0; margin-bottom: 6px; font-size: 14px; font-weight: bold; word-wrap: break-word; overflow-wrap: break-word; line-height: 1.4;">' + wrappedName + '</h4>' +
+                        '<div style="margin-bottom: 8px;">' + (project.priority_badge || '') + '</div>' +
                         '<div style="margin-bottom: 8px;">' +
                         '<div class="progress" style="height: 20px; margin-bottom: 5px; border: 1px solid #000;">' +
                         '<div class="progress-bar animated-progress" role="progressbar" style="width: ' + project.progress + '%; background-color: ' + project.progress_color + '; color: white; line-height: 20px; font-weight: bold; font-size: 11px; transition: width 1.5s ease-in-out;">' +
@@ -980,7 +998,7 @@
             columnDefs: [
                 { width: "5%", targets: 1 },
                 { width: "20%", targets: 5 },
-                { width: "100%", targets: 9 },
+                { width: "100%", targets: 10 },
                 { orderable: true, targets: 7, type: 'num' }
             ],
             stateSave: false
@@ -991,11 +1009,12 @@
             }
         }, 300);
 
-        // Status filter
+        // Status, Project, User, Tag, Priority filters
         var statusFilter = '';
         var userFilter = '';
         var projectNameFilter = '';
         var tagFilter = '';
+        var priorityFilter = '';
         $.fn.dataTable.ext.search.push(
             function(settings, data, dataIndex) {
                 if (settings.nTable.id !== 'project_checklist_table') {
@@ -1006,6 +1025,7 @@
                 var projectNameMatched = true;
                 var userMatched = true;
                 var tagMatched = true;
+                var priorityMatched = true;
 
                 if (statusFilter !== '') {
                     var rowStatusCell = $row.find('td:eq(8)');
@@ -1032,7 +1052,12 @@
                     tagMatched = rowTagText.indexOf(tagFilter.toLowerCase()) !== -1;
                 }
 
-                return statusMatched && projectNameMatched && userMatched && tagMatched;
+                if (priorityFilter !== '') {
+                    var rowPriority = ($row.attr('data-priority') || $row.find('td:eq(9)').attr('data-priority') || '').toLowerCase();
+                    priorityMatched = rowPriority === priorityFilter.toLowerCase();
+                }
+
+                return statusMatched && projectNameMatched && userMatched && tagMatched && priorityMatched;
             }
         );
 
@@ -1050,6 +1075,10 @@
         });
         $('#tag_filter, #department_filter').on('change', function() {
             tagFilter = $(this).val();
+            project_checklist_table.draw();
+        });
+        $('#priority_filter').on('change', function() {
+            priorityFilter = $(this).val();
             project_checklist_table.draw();
         });
         var urlParams = new URLSearchParams(window.location.search);
@@ -1073,7 +1102,12 @@
             $('#tag_filter').val(preTag).trigger('change.select2');
             tagFilter = preTag;
         }
-        if (statusFilter !== '' || projectNameFilter !== '' || userFilter !== '' || tagFilter !== '') {
+        if (urlParams.has('priority')) {
+            var prePriority = urlParams.get('priority');
+            $('#priority_filter').val(prePriority).trigger('change.select2');
+            priorityFilter = prePriority;
+        }
+        if (statusFilter !== '' || projectNameFilter !== '' || userFilter !== '' || tagFilter !== '' || priorityFilter !== '') {
             project_checklist_table.draw();
         }
 

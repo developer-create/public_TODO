@@ -57,9 +57,14 @@ class ProjectChecklistController extends Controller
         if (request()->ajax() || request()->has('draw')) {
             $business_id = request()->session()->get('user.business_id');
 
+            $project_select_cols = ['id', 'project_name', 'created_by', 'start_date', 'end_date', 'project_lead_id', 'created_at'];
+            if (Schema::hasColumn('project_checklists', 'priority')) {
+                $project_select_cols[] = 'priority';
+            }
+
             $projects = ProjectChecklist::where('business_id', $business_id)
                         ->with(['createdBy', 'tasks', 'projectLead'])
-                        ->select(['id', 'project_name', 'created_by', 'start_date', 'end_date', 'project_lead_id', 'created_at'])
+                        ->select($project_select_cols)
                         // Default server-side ordering: latest projects first
                         ->orderBy('created_at', 'desc')
                         ->orderBy('id', 'desc');
@@ -160,8 +165,11 @@ class ProjectChecklistController extends Controller
                     }
                     return $html;
                 })
+                ->addColumn('priority', function ($row) {
+                    return ProjectChecklist::renderPriorityBadge($row->priority ?? 'medium');
+                })
                 ->removeColumn('id')
-                ->rawColumns(['action', 'project_progress', 'project_status'])
+                ->rawColumns(['action', 'project_progress', 'project_status', 'priority'])
                 ->orderColumn('start_date', 'start_date $1')
                 ->orderColumn('end_date', 'end_date $1')
                 ->make(true);
@@ -1147,6 +1155,9 @@ class ProjectChecklistController extends Controller
             if (! Schema::hasColumn('project_checklists', 'manual_status')) {
                 unset($input['manual_status']);
             }
+            if (Schema::hasColumn('project_checklists', 'priority')) {
+                $input['priority'] = ProjectChecklist::sanitizePriority($request->input('priority', 'medium'));
+            }
             if ($request->hasFile('project_file')) {
                 $business_id = (int) $input['business_id'];
                 $file = $request->file('project_file');
@@ -1351,23 +1362,6 @@ class ProjectChecklistController extends Controller
             
             // Apply role-permission task visibility scope
             \App\Utils\TaskScopeUtil::applyTaskScope($tasks, $current_user, (int) $business_id, 'project_tasks');
-
-            // Location-based filtering for tasks for subadmins when in location scope
-            if ($user_role_id == 14 && ! $current_user->can('access_all_locations')) {
-                $permitted_locations = $current_user->permitted_locations($business_id);
-                if ($permitted_locations != 'all' && ! empty($permitted_locations)) {
-                    $tasks->where(function ($q) use ($permitted_locations) {
-                        $q->whereIn('u.location_id', $permitted_locations)
-                            ->orWhereHas('users', function ($uq) use ($permitted_locations) {
-                                $uq->whereIn('location_id', $permitted_locations);
-                            })
-                            ->orWhere(function ($q2) {
-                                $q2->whereNull('project_tasks.user_id')
-                                    ->whereDoesntHave('users');
-                            });
-                    });
-                }
-            }
 
             try {
                 return Datatables::of($tasks)
@@ -2540,6 +2534,9 @@ class ProjectChecklistController extends Controller
                     $project->manual_status = $this->sanitizeManualProjectStatus($request->input('manual_status')) ?: 'Incomplete';
                     $project->completed_at = $project->manual_status === 'Completed' ? ($project->completed_at ?: now()) : null;
                 }
+                if (Schema::hasColumn('project_checklists', 'priority')) {
+                    $project->priority = ProjectChecklist::sanitizePriority($request->input('priority', $project->priority ?? 'medium'));
+                }
                 
                 $project->project_lead_id = $input['project_lead_id'] ?? null;
                 if ($request->hasFile('project_file')) {
@@ -2606,6 +2603,9 @@ class ProjectChecklistController extends Controller
                 if (Schema::hasColumn('project_checklists', 'manual_status')) {
                     $project->manual_status = $this->sanitizeManualProjectStatus($request->input('manual_status')) ?: 'Incomplete';
                     $project->completed_at = $project->manual_status === 'Completed' ? ($project->completed_at ?: now()) : null;
+                }
+                if (Schema::hasColumn('project_checklists', 'priority')) {
+                    $project->priority = ProjectChecklist::sanitizePriority($request->input('priority', $project->priority ?? 'medium'));
                 }
                 
                 $project->project_lead_id = $input['project_lead_id'] ?? null;

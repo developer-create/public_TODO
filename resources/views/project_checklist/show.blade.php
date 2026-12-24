@@ -437,6 +437,17 @@
                 </div>
                 <div class="row" style="margin-bottom: 8px;">
                     <div class="col-md-6">
+                        <strong>@lang('Priority'):</strong>
+                        <span style="margin-left: 6px;">{!! \App\ProjectChecklist::renderPriorityBadge($project->priority ?? 'medium') !!}</span>
+                    </div>
+                    @if(!empty($project->due_date))
+                        <div class="col-md-6">
+                            <strong>@lang('Due Date'):</strong> {{ display_format_date($project->due_date) }}
+                        </div>
+                    @endif
+                </div>
+                <div class="row" style="margin-bottom: 8px;">
+                    <div class="col-md-6">
                         <strong>@lang('Tags'):</strong>
                         @if(method_exists($project, 'tags') && $project->tags->count() > 0)
                             @foreach($project->tags as $tag)

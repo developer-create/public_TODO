@@ -38,20 +38,21 @@ class TaskScopeUtil
             return 'all';
         }
 
-        if ($user->can('project_checklist.view_my_and_created_tasks')) {
-            return 'assigned_and_created';
-        }
-
-        if ($user->can('project_checklist.view_my_assigned_tasks')) {
-            return 'assigned';
-        }
-
+        // Widest granted scope checkbox takes precedence so broader permissions are never blocked by narrower ones.
         if ($user->can('project_checklist.view_location_project_tasks')) {
             return 'location';
         }
 
         if ($user->can('project_checklist.view_my_project_tasks')) {
             return 'project';
+        }
+
+        if ($user->can('project_checklist.view_my_and_created_tasks')) {
+            return 'assigned_and_created';
+        }
+
+        if ($user->can('project_checklist.view_my_assigned_tasks')) {
+            return 'assigned';
         }
 
         if ((int) ($user->roleId ?? 0) === 14) {
@@ -109,14 +110,25 @@ class TaskScopeUtil
         }
 
         if ($mode === 'project') {
-            $query->where(function ($q) use ($uid, $taskTable) {
+            $hasCreatedBy = \Illuminate\Support\Facades\Schema::hasColumn($taskTable, 'created_by');
+            $query->where(function ($q) use ($uid, $taskTable, $hasCreatedBy) {
                 $q->where("{$taskTable}.user_id", $uid)
                     ->orWhereHas('users', function ($uq) use ($uid) {
                         $uq->where('users.id', $uid);
                     })
                     ->orWhereHas('project', function ($pq) use ($uid) {
-                        $pq->whereUserIsAssignedOrObserver($uid);
+                        $pq->where('project_checklists.created_by', $uid)
+                            ->orWhere('project_checklists.project_lead_id', $uid)
+                            ->orWhereHas('users', function ($puq) use ($uid) {
+                                $puq->where('users.id', $uid);
+                            })
+                            ->orWhereHas('observers', function ($poq) use ($uid) {
+                                $poq->where('users.id', $uid);
+                            });
                     });
+                if ($hasCreatedBy) {
+                    $q->orWhere("{$taskTable}.created_by", $uid);
+                }
             });
 
             return;
