@@ -93,6 +93,283 @@
         </div>
 
         <div class="modal-body" style="padding: 18px;">
+            <style type="text/css">
+                /* Always render Salary Slip as crisp printable white sheet in both Light & Dark Mode */
+                .akalp-slip-sheet,
+                html.akalp-dark .akalp-slip-sheet {
+                    background: #ffffff !important;
+                    color: #111827 !important;
+                    border: 2px solid #1e293b !important;
+                    font-family: 'Segoe UI', Arial, sans-serif;
+                    font-size: 13px;
+                    line-height: 1.45;
+                    overflow: hidden;
+                }
+                .akalp-slip-sheet *,
+                html.akalp-dark .akalp-slip-sheet * {
+                    color: #111827 !important;
+                    box-shadow: none !important;
+                }
+                .akalp-slip-sheet .slip-top-bar,
+                html.akalp-dark .akalp-slip-sheet .slip-top-bar {
+                    background: #4a86e8 !important;
+                    padding: 10px 16px;
+                    text-align: center;
+                    border-bottom: 1.5px solid #1e293b;
+                }
+                .akalp-slip-sheet .slip-top-title,
+                html.akalp-dark .akalp-slip-sheet .slip-top-title {
+                    color: #ffffff !important;
+                    font-size: 22px;
+                    font-weight: 800;
+                    letter-spacing: 0.02em;
+                    line-height: 1.2;
+                }
+                .akalp-slip-sheet .slip-top-sub,
+                html.akalp-dark .akalp-slip-sheet .slip-top-sub {
+                    color: #eff6ff !important;
+                    font-size: 12px;
+                    font-weight: 600;
+                    margin-top: 2px;
+                }
+                .akalp-slip-sheet .slip-section-bar,
+                html.akalp-dark .akalp-slip-sheet .slip-section-bar {
+                    background: #a4c2f4 !important;
+                    color: #0f172a !important;
+                    text-align: center;
+                    font-weight: 700;
+                    font-size: 14px;
+                    padding: 5px 10px;
+                    border-bottom: 1px solid #334155;
+                }
+                .akalp-slip-sheet .slip-company-box {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 16px;
+                    padding: 12px 14px;
+                    background: #ffffff !important;
+                    border-bottom: 1px solid #334155;
+                }
+                .akalp-slip-sheet .slip-company-details {
+                    flex: 1;
+                    min-width: 0;
+                }
+                .akalp-slip-sheet .slip-logo-box {
+                    width: 150px;
+                    min-height: 68px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    flex-shrink: 0;
+                    padding: 4px;
+                }
+                .akalp-slip-sheet .slip-logo-box img {
+                    max-width: 145px;
+                    max-height: 68px;
+                    object-fit: contain;
+                }
+                .akalp-slip-sheet .slip-logo-placeholder {
+                    width: 100%;
+                    padding: 8px;
+                    text-align: center;
+                    background: #a4c2f4 !important;
+                    border: 2px solid #4a86e8 !important;
+                }
+                .akalp-slip-sheet .slip-logo-placeholder small,
+                .akalp-slip-sheet .slip-logo-placeholder strong {
+                    display: block;
+                    color: #ffffff !important;
+                    line-height: 1.25;
+                }
+                .akalp-slip-sheet .slip-emp-grid {
+                    display: flex;
+                    flex-wrap: wrap;
+                    gap: 12px;
+                    padding: 10px 14px;
+                    background: #ffffff !important;
+                    border-bottom: 1.5px solid #1e293b;
+                }
+                .akalp-slip-sheet .slip-emp-col {
+                    flex: 1;
+                    min-width: 240px;
+                }
+                .akalp-slip-sheet .slip-info-line {
+                    margin-bottom: 4px;
+                    font-size: 12.5px;
+                }
+                .akalp-slip-sheet .slip-lbl {
+                    font-weight: 600;
+                    color: #1e293b !important;
+                }
+                .akalp-slip-sheet .slip-val {
+                    color: #111827 !important;
+                }
+                .akalp-slip-sheet .slip-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    background: #ffffff !important;
+                    margin: 0 !important;
+                }
+                .akalp-slip-sheet .slip-table th,
+                html.akalp-dark .akalp-slip-sheet .slip-table th {
+                    background: #a4c2f4 !important;
+                    color: #0f172a !important;
+                    font-weight: 700;
+                    font-size: 13.5px;
+                    text-align: center;
+                    padding: 6px 8px;
+                    border: 1px solid #334155 !important;
+                }
+                .akalp-slip-sheet .slip-table td,
+                html.akalp-dark .akalp-slip-sheet .slip-table td {
+                    background: #ffffff !important;
+                    color: #111827 !important;
+                    padding: 5px 10px;
+                    border: 1px solid #334155 !important;
+                    height: 28px;
+                    font-size: 12.5px;
+                }
+                .akalp-slip-sheet .slip-td-name {
+                    text-align: center;
+                }
+                .akalp-slip-sheet .slip-td-amt {
+                    text-align: right;
+                    font-variant-numeric: tabular-nums;
+                }
+                .akalp-slip-sheet .slip-total-row td,
+                html.akalp-dark .akalp-slip-sheet .slip-total-row td {
+                    background: #f8fafc !important;
+                    font-weight: 700;
+                }
+                .akalp-slip-sheet .slip-netpay-row td,
+                html.akalp-dark .akalp-slip-sheet .slip-netpay-row td {
+                    background: #a4c2f4 !important;
+                    color: #0f172a !important;
+                    padding: 9px 10px;
+                    font-size: 13.5px;
+                    border-top: 1.5px solid #1e293b !important;
+                    border-bottom: 1.5px solid #1e293b !important;
+                }
+                .akalp-slip-sheet .slip-netpay-lbl {
+                    text-align: center;
+                }
+                .akalp-slip-sheet .slip-netpay-val {
+                    text-align: right;
+                    font-size: 14px;
+                }
+                .akalp-slip-sheet .slip-inwords-cell {
+                    text-align: left;
+                }
+                .akalp-slip-sheet .slip-note-row {
+                    padding: 6px 12px;
+                    font-size: 12px;
+                    background: #ffffff !important;
+                    border-bottom: 1px solid #cbd5e1;
+                }
+                .akalp-slip-sheet .slip-spacer {
+                    height: 18px;
+                    background: #ffffff !important;
+                }
+                .akalp-slip-sheet .slip-sign-bar,
+                html.akalp-dark .akalp-slip-sheet .slip-sign-bar {
+                    display: flex;
+                    background: #a4c2f4 !important;
+                    border-top: 1.5px solid #1e293b;
+                }
+                .akalp-slip-sheet .slip-sign-col {
+                    flex: 1;
+                    padding: 16px 12px;
+                    font-size: 13px;
+                    display: flex;
+                    align-items: center;
+                    gap: 6px;
+                }
+                .akalp-slip-sheet .slip-sign-right {
+                    border-left: 1px solid #334155;
+                }
+                @media print {
+                    @page {
+                        size: A4 portrait;
+                        margin: 10mm;
+                    }
+                    .akalp-slip-sheet,
+                    .akalp-slip-sheet * {
+                        -webkit-print-color-adjust: exact !important;
+                        print-color-adjust: exact !important;
+                        color-adjust: exact !important;
+                    }
+                    .akalp-slip-sheet {
+                        width: 100% !important;
+                        background: #ffffff !important;
+                        border: 2px solid #1e293b !important;
+                    }
+                    .akalp-slip-sheet .slip-top-bar {
+                        background: #4a86e8 !important;
+                        border-bottom: 1.5px solid #1e293b !important;
+                    }
+                    .akalp-slip-sheet .slip-top-bar .slip-top-title {
+                        color: #ffffff !important;
+                    }
+                    .akalp-slip-sheet .slip-top-bar .slip-top-sub {
+                        color: #eff6ff !important;
+                    }
+                    .akalp-slip-sheet .slip-section-bar,
+                    .akalp-slip-sheet .slip-table th,
+                    .akalp-slip-sheet .slip-netpay-row td,
+                    .akalp-slip-sheet .slip-sign-bar,
+                    .akalp-slip-sheet .slip-logo-placeholder {
+                        background: #a4c2f4 !important;
+                        color: #0f172a !important;
+                    }
+                    .akalp-slip-sheet .slip-total-row td {
+                        background: #f8fafc !important;
+                    }
+                    .akalp-slip-sheet .slip-company-box {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        align-items: center !important;
+                        justify-content: space-between !important;
+                        background: #ffffff !important;
+                        border-bottom: 1px solid #334155 !important;
+                    }
+                    .akalp-slip-sheet .slip-logo-box {
+                        width: 150px !important;
+                        flex: 0 0 150px !important;
+                    }
+                    .akalp-slip-sheet .slip-logo-box img {
+                        max-width: 145px !important;
+                        max-height: 68px !important;
+                        width: auto !important;
+                        height: auto !important;
+                    }
+                    .akalp-slip-sheet .slip-emp-grid {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        background: #ffffff !important;
+                        border-bottom: 1.5px solid #1e293b !important;
+                    }
+                    .akalp-slip-sheet .slip-emp-col {
+                        flex: 1 1 50% !important;
+                        min-width: 0 !important;
+                    }
+                    .akalp-slip-sheet .slip-table th,
+                    .akalp-slip-sheet .slip-table td {
+                        border: 1px solid #334155 !important;
+                    }
+                    .akalp-slip-sheet .slip-sign-bar {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        border-top: 1.5px solid #1e293b !important;
+                    }
+                    .akalp-slip-sheet .slip-sign-col {
+                        flex: 1 1 50% !important;
+                    }
+                    .akalp-slip-sheet .slip-sign-right {
+                        border-left: 1px solid #334155 !important;
+                    }
+                }
+            </style>
             <div class="akalp-slip-sheet" id="payroll-view">
                 <!-- Top Royal Blue Title Bar -->
                 <div class="slip-top-bar">
@@ -260,213 +537,10 @@
         </div>
 
         <div class="modal-footer no-print">
-            <button type="button" class="btn btn-primary" aria-label="Print" onclick="$(this).closest('div.modal-content').find('.modal-body').printThis();">
+            <button type="button" class="btn btn-primary" aria-label="Print" onclick="$(this).closest('div.modal-content').find('.modal-body').printThis({ importCSS: true, importStyle: true, printDelay: 250 });">
                 <i class="fa fa-print"></i> @lang('messages.print')
             </button>
             <button type="button" class="btn btn-default" data-dismiss="modal">@lang('messages.close')</button>
         </div>
     </div>
 </div>
-
-<style type="text/css">
-    /* Always render Salary Slip as crisp printable white sheet in both Light & Dark Mode */
-    .akalp-slip-sheet,
-    html.akalp-dark .akalp-slip-sheet {
-        background: #ffffff !important;
-        color: #111827 !important;
-        border: 2px solid #1e293b !important;
-        font-family: 'Segoe UI', Arial, sans-serif;
-        font-size: 13px;
-        line-height: 1.45;
-        overflow: hidden;
-    }
-    .akalp-slip-sheet *,
-    html.akalp-dark .akalp-slip-sheet * {
-        color: #111827 !important;
-        box-shadow: none !important;
-    }
-    .akalp-slip-sheet .slip-top-bar,
-    html.akalp-dark .akalp-slip-sheet .slip-top-bar {
-        background: #4a86e8 !important;
-        padding: 10px 16px;
-        text-align: center;
-        border-bottom: 1.5px solid #1e293b;
-    }
-    .akalp-slip-sheet .slip-top-title,
-    html.akalp-dark .akalp-slip-sheet .slip-top-title {
-        color: #ffffff !important;
-        font-size: 22px;
-        font-weight: 800;
-        letter-spacing: 0.02em;
-        line-height: 1.2;
-    }
-    .akalp-slip-sheet .slip-top-sub,
-    html.akalp-dark .akalp-slip-sheet .slip-top-sub {
-        color: #eff6ff !important;
-        font-size: 12px;
-        font-weight: 600;
-        margin-top: 2px;
-    }
-    .akalp-slip-sheet .slip-section-bar,
-    html.akalp-dark .akalp-slip-sheet .slip-section-bar {
-        background: #a4c2f4 !important;
-        color: #0f172a !important;
-        text-align: center;
-        font-weight: 700;
-        font-size: 14px;
-        padding: 5px 10px;
-        border-bottom: 1px solid #334155;
-    }
-    .akalp-slip-sheet .slip-company-box {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 12px 14px;
-        background: #ffffff !important;
-        border-bottom: 1px solid #334155;
-    }
-    .akalp-slip-sheet .slip-company-details {
-        flex: 1;
-        min-width: 0;
-    }
-    .akalp-slip-sheet .slip-logo-box {
-        width: 150px;
-        min-height: 68px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        padding: 4px;
-    }
-    .akalp-slip-sheet .slip-logo-box img {
-        max-width: 145px;
-        max-height: 68px;
-        object-fit: contain;
-    }
-    .akalp-slip-sheet .slip-logo-placeholder {
-        width: 100%;
-        padding: 8px;
-        text-align: center;
-        background: #a4c2f4 !important;
-        border: 2px solid #4a86e8 !important;
-    }
-    .akalp-slip-sheet .slip-logo-placeholder small,
-    .akalp-slip-sheet .slip-logo-placeholder strong {
-        display: block;
-        color: #ffffff !important;
-        line-height: 1.25;
-    }
-    .akalp-slip-sheet .slip-emp-grid {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        padding: 10px 14px;
-        background: #ffffff !important;
-        border-bottom: 1.5px solid #1e293b;
-    }
-    .akalp-slip-sheet .slip-emp-col {
-        flex: 1;
-        min-width: 240px;
-    }
-    .akalp-slip-sheet .slip-info-line {
-        margin-bottom: 4px;
-        font-size: 12.5px;
-    }
-    .akalp-slip-sheet .slip-lbl {
-        font-weight: 600;
-        color: #1e293b !important;
-    }
-    .akalp-slip-sheet .slip-val {
-        color: #111827 !important;
-    }
-    .akalp-slip-sheet .slip-table {
-        width: 100%;
-        border-collapse: collapse;
-        background: #ffffff !important;
-        margin: 0 !important;
-    }
-    .akalp-slip-sheet .slip-table th,
-    html.akalp-dark .akalp-slip-sheet .slip-table th {
-        background: #a4c2f4 !important;
-        color: #0f172a !important;
-        font-weight: 700;
-        font-size: 13.5px;
-        text-align: center;
-        padding: 6px 8px;
-        border: 1px solid #334155 !important;
-    }
-    .akalp-slip-sheet .slip-table td,
-    html.akalp-dark .akalp-slip-sheet .slip-table td {
-        background: #ffffff !important;
-        color: #111827 !important;
-        padding: 5px 10px;
-        border: 1px solid #334155 !important;
-        height: 28px;
-        font-size: 12.5px;
-    }
-    .akalp-slip-sheet .slip-td-name {
-        text-align: center;
-    }
-    .akalp-slip-sheet .slip-td-amt {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
-    }
-    .akalp-slip-sheet .slip-total-row td,
-    html.akalp-dark .akalp-slip-sheet .slip-total-row td {
-        background: #f8fafc !important;
-        font-weight: 700;
-    }
-    .akalp-slip-sheet .slip-netpay-row td,
-    html.akalp-dark .akalp-slip-sheet .slip-netpay-row td {
-        background: #a4c2f4 !important;
-        color: #0f172a !important;
-        padding: 9px 10px;
-        font-size: 13.5px;
-        border-top: 1.5px solid #1e293b !important;
-        border-bottom: 1.5px solid #1e293b !important;
-    }
-    .akalp-slip-sheet .slip-netpay-lbl {
-        text-align: center;
-    }
-    .akalp-slip-sheet .slip-netpay-val {
-        text-align: right;
-        font-size: 14px;
-    }
-    .akalp-slip-sheet .slip-inwords-cell {
-        text-align: left;
-    }
-    .akalp-slip-sheet .slip-note-row {
-        padding: 6px 12px;
-        font-size: 12px;
-        background: #ffffff !important;
-        border-bottom: 1px solid #cbd5e1;
-    }
-    .akalp-slip-sheet .slip-spacer {
-        height: 18px;
-        background: #ffffff !important;
-    }
-    .akalp-slip-sheet .slip-sign-bar,
-    html.akalp-dark .akalp-slip-sheet .slip-sign-bar {
-        display: flex;
-        background: #a4c2f4 !important;
-        border-top: 1.5px solid #1e293b;
-    }
-    .akalp-slip-sheet .slip-sign-col {
-        flex: 1;
-        padding: 16px 12px;
-        font-size: 13px;
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .akalp-slip-sheet .slip-sign-right {
-        border-left: 1px solid #334155;
-    }
-    @media print {
-        .akalp-slip-sheet {
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
-        }
-    }
-</style>
