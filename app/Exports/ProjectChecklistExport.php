@@ -84,13 +84,28 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                 ? trim(($ownerUser->surname ?? '') . ' ' . ($ownerUser->first_name ?? '') . ' ' . ($ownerUser->last_name ?? ''))
                 : '-';
 
-            $remark = ! empty($project->description)
-                ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $project->description)))
+            $projDescText = ! empty($project->project_description)
+                ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $project->project_description)))
                 : '';
+            $remark = $projDescText !== ''
+                ? $projDescText
+                : (! empty($project->description)
+                    ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $project->description)))
+                    : '');
 
             if ($this->includeTasks && $project->tasks && $project->tasks->count() > 0) {
+                $statusLabels = [
+                    'complete' => 'Complete',
+                    'inprogress' => 'Inprogress',
+                    'in_review' => 'In Review',
+                    'correction_needed' => 'Correction Needed',
+                    'to_be_tested' => 'To Be Tested',
+                    'cancelled' => 'Cancelled',
+                    'incomplete' => 'Incomplete',
+                ];
                 foreach ($project->tasks as $task) {
-                    $taskStatus = $this->getTaskStatus($task);
+                    $rawTaskStatus = \App\Utils\ProjectTaskStatusTimingUtil::resolveWorkflowStatus($task);
+                    $taskStatus = $statusLabels[$rawTaskStatus] ?? ucfirst(str_replace('_', ' ', (string) $rawTaskStatus));
                     $taskStartDate = $task->start_date
                         ? \Carbon\Carbon::parse($task->start_date)->format('d-m-Y')
                         : '-';
@@ -101,11 +116,16 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                         ? \Carbon\Carbon::parse($task->due_date)->format('d-m-Y')
                         : '-';
 
-                    $assignee = $task->assignedUser
-                        ? trim(($task->assignedUser->surname ?? '') . ' ' . ($task->assignedUser->first_name ?? '') . ' ' . ($task->assignedUser->last_name ?? ''))
-                        : '-';
+                    $assignee = '-';
+                    if ($task->relationLoaded('users') && $task->users && $task->users->isNotEmpty()) {
+                        $assignee = $task->users->map(function ($u) {
+                            return trim(($u->surname ?? '') . ' ' . ($u->first_name ?? '') . ' ' . ($u->last_name ?? ''));
+                        })->filter()->join(', ') ?: '-';
+                    } elseif ($task->assignedUser) {
+                        $assignee = trim(($task->assignedUser->surname ?? '') . ' ' . ($task->assignedUser->first_name ?? '') . ' ' . ($task->assignedUser->last_name ?? '')) ?: '-';
+                    }
 
-                    $taskCode = 'AT' . str_pad((string) ($task->id ?? 0), 3, '0', STR_PAD_LEFT);
+                    $taskRemark = trim(preg_replace('/\s+/u', ' ', str_replace("\xc2\xa0", ' ', html_entity_decode(strip_tags((string) ($task->remark ?? '')), ENT_QUOTES, 'UTF-8'))));
 
                     $rows[] = [
                         $sr++,
@@ -116,8 +136,8 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                         $taskStartDate,
                         $taskEndDate,
                         $taskDueDate,
-                        $assignee !== '' ? $assignee : '-',
-                        (string) ($task->remark ?? '-'),
+                        $assignee,
+                        $taskRemark !== '' ? $taskRemark : '-',
                     ];
                 }
             } else {
@@ -127,12 +147,12 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                         (string) ($project->project_name ?? '-'),
                         (string) $projectPriority,
                         '-',
+                        (string) $projectStatus,
+                        $projectStartDate,
+                        $projectEndDate,
                         '-',
-                        '-',
-                        '-',
-                        '-',
-                        '-',
-                        '-',
+                        $owner !== '' ? $owner : '-',
+                        $remark !== '' ? $remark : '-',
                     ];
                 } else {
                     $rows[] = [

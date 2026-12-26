@@ -46,9 +46,9 @@ class ProjectTaskChecklistExport implements FromArray, WithHeadings, WithTitle, 
         if ($items->isEmpty()) {
             for ($i = 1; $i <= 5; $i++) {
                 $rows[] = [
-                    'task_name' => '',
-                    'check_box' => '[   ]',
-                    'remark' => '',
+                    '',
+                    '[   ]',
+                    '',
                 ];
             }
             return $rows;
@@ -56,9 +56,9 @@ class ProjectTaskChecklistExport implements FromArray, WithHeadings, WithTitle, 
 
         foreach ($items as $item) {
             $rows[] = [
-                'task_name' => (string) $item->title,
-                'check_box' => $item->is_completed ? '[ ✓ ]' : '[   ]',
-                'remark' => '',
+                (string) $item->title,
+                $item->is_completed ? '[ ✓ ]' : '[   ]',
+                '',
             ];
         }
 
@@ -77,7 +77,7 @@ class ProjectTaskChecklistExport implements FromArray, WithHeadings, WithTitle, 
     public function styles(Worksheet $sheet)
     {
         $itemsCount = $this->task->checklistItems ? $this->task->checklistItems->count() : 0;
-        $totalRows = max($itemsCount, 5) + 1; // +1 for heading row
+        $totalRows = ($itemsCount > 0 ? $itemsCount : 5) + 1; // +1 for heading row
 
         // Set Header Row Height & Styles
         $sheet->getRowDimension(1)->setRowHeight(28);

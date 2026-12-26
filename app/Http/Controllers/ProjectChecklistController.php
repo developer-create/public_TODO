@@ -4162,6 +4162,18 @@ class ProjectChecklistController extends Controller
     }
 
     /**
+     * Filter a loaded project's tasks collection to only tasks visible to the current user's role scope.
+     */
+    private function scopeTasksCollectionForProject(ProjectChecklist $project, User $user, int $business_id): \Illuminate\Support\Collection
+    {
+        return ($project->tasks ?? collect())->filter(function ($task) use ($project, $user, $business_id) {
+            $task->setRelation('project', $project);
+
+            return \App\Utils\TaskScopeUtil::canUserAccessTask($task, $user, $business_id);
+        })->values();
+    }
+
+    /**
      * Export all visible project checklists as an Excel file.
      */
     public function exportAllProjectChecklistsExcel(Request $request)
@@ -4170,11 +4182,10 @@ class ProjectChecklistController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $business_id = $request->session()->get('user.business_id');
+        $business_id = (int) $request->session()->get('user.business_id');
         $current_user = auth()->user();
-        $user_id = (int) $current_user->id;
 
-        $relations = ['projectLead', 'createdBy', 'tasks.assignedUser', 'tasks.users'];
+        $relations = ['projectLead', 'createdBy', 'users', 'observers', 'tasks.assignedUser', 'tasks.users'];
         if ($this->projectTaskChecklistTableReady()) {
             $relations[] = 'tasks.checklistItems';
         }
@@ -4185,33 +4196,27 @@ class ProjectChecklistController extends Controller
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc');
 
-        if (! $current_user->can('project_checklist.view_all') && ! $current_user->can('superadmin')) {
-            $query->where(function ($q) use ($user_id) {
-                $q->where('created_by', $user_id)
-                    ->orWhere('project_lead_id', $user_id)
-                    ->orWhereHas('users', function ($uq) use ($user_id) {
-                        $uq->where('users.id', $user_id);
-                    })
-                    ->orWhereHas('observers', function ($oq) use ($user_id) {
-                        $oq->where('users.id', $user_id);
-                    })
-                    ->orWhereHas('tasks', function ($tq) use ($user_id) {
-                        $tq->where('project_tasks.user_id', $user_id)
-                            ->orWhereHas('users', function ($tuq) use ($user_id) {
-                                $tuq->where('users.id', $user_id);
-                            });
-                    });
-            });
+        $this->applyProjectVisibilityScope($query, $business_id);
+
+        if ($request->filled('priority') && Schema::hasColumn('project_checklists', 'priority')) {
+            $query->where('priority', ProjectChecklist::sanitizePriority($request->input('priority')));
+        }
+        if ($request->filled('project_name')) {
+            $query->where('project_name', 'like', '%' . trim((string) $request->input('project_name')) . '%');
         }
 
         $projects = $query->get();
+        foreach ($projects as $proj) {
+            $proj->setRelation('tasks', $this->scopeTasksCollectionForProject($proj, $current_user, $business_id));
+        }
+
         $filename = 'Project_Checklists_' . date('Ymd_His') . '.xlsx';
 
         return Excel::download(new ProjectChecklistExport($projects, 'Project Checklists', true), $filename);
     }
 
     /**
-     * Export a single project checklist (all its tasks & checklist items) as an Excel file.
+     * Export a single project checklist (scoped tasks visible to the user) as an Excel file.
      */
     public function exportProjectChecklistExcel($project_id)
     {
@@ -4219,44 +4224,24 @@ class ProjectChecklistController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $business_id = request()->session()->get('user.business_id');
+        $business_id = (int) request()->session()->get('user.business_id');
         $current_user = auth()->user();
-        $user_id = (int) $current_user->id;
 
         $relations = ['projectLead', 'createdBy', 'users', 'observers', 'tasks.assignedUser', 'tasks.users'];
         if ($this->projectTaskChecklistTableReady()) {
             $relations[] = 'tasks.checklistItems';
         }
 
-        $project = ProjectChecklist::where('business_id', $business_id)
-            ->with($relations)
-            ->findOrFail($project_id);
+        $projectQuery = ProjectChecklist::where('business_id', $business_id)
+            ->where('id', $project_id)
+            ->with($relations);
 
-        if (! $current_user->can('project_checklist.view_all') && ! $current_user->can('superadmin')) {
-            $can_view = (int) ($project->created_by ?? 0) === $user_id
-                || (int) ($project->project_lead_id ?? 0) === $user_id
-                || $project->users->contains('id', $user_id)
-                || $project->observers->contains('id', $user_id)
-                || $project->tasks->contains(function ($t) use ($user_id) {
-                    return (int) ($t->user_id ?? 0) === $user_id || $t->users->contains('id', $user_id);
-                });
+        $this->applyProjectVisibilityScope($projectQuery, $business_id);
+        $project = $projectQuery->firstOrFail();
 
-            if (! $can_view) {
-                abort(403, 'Unauthorized action.');
-            }
-        }
-
-        // Keep the page's Download Project Checklist export personal to the
-        // logged-in user, without changing the task table or other exports.
-        $assignedTasks = $project->tasks->filter(function ($task) use ($user_id) {
-            return (int) ($task->user_id ?? 0) === $user_id
-                || $task->users->contains('id', $user_id);
-        })->values();
-        $exportProjects = collect();
-        if ($assignedTasks->isNotEmpty()) {
-            $project->setRelation('tasks', $assignedTasks);
-            $exportProjects->push($project);
-        }
+        $scopedTasks = $this->scopeTasksCollectionForProject($project, $current_user, $business_id);
+        $project->setRelation('tasks', $scopedTasks);
+        $exportProjects = collect([$project]);
 
         $cleanName = \Illuminate\Support\Str::slug($project->project_name ?? 'Project');
         $filename = 'Project_Checklist_' . ($cleanName ?: 'Project') . '_' . date('Ymd') . '.xlsx';
@@ -4382,26 +4367,13 @@ class ProjectChecklistController extends Controller
 
     protected function resolveProjectTaskForMutation($task_id)
     {
-        $business_id = request()->session()->get('user.business_id');
-        $current_user_id = (int) auth()->id();
+        $business_id = (int) request()->session()->get('user.business_id');
+        $current_user = auth()->user();
 
         $task = ProjectTask::with(['project.users', 'project.observers', 'users'])->findOrFail($task_id);
 
-        if (! $task->project || (int) $task->project->business_id !== (int) $business_id) {
+        if (! \App\Utils\TaskScopeUtil::canUserAccessTask($task, $current_user, $business_id)) {
             abort(403, 'Unauthorized action.');
-        }
-
-        if (! auth()->user()->can('project_checklist.view_all')) {
-            $is_project_creator = (int) ($task->project->created_by ?? 0) === $current_user_id;
-            $is_project_lead = (int) ($task->project->project_lead_id ?? 0) === $current_user_id;
-            $is_project_assigned = $task->project->users->contains('id', $current_user_id);
-            $is_project_observer = $task->project->observers->contains('id', $current_user_id);
-            $is_task_primary_assignee = (int) ($task->user_id ?? 0) === $current_user_id;
-            $is_task_multi_assignee = $task->users->contains('id', $current_user_id);
-
-            if (! ($is_project_creator || $is_project_lead || $is_project_assigned || $is_project_observer || $is_task_primary_assignee || $is_task_multi_assignee)) {
-                abort(403, 'Unauthorized action.');
-            }
         }
 
         return $task;

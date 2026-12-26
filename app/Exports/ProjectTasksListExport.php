@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Utils\ProjectTaskStatusTimingUtil;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithColumnWidths;
@@ -34,11 +35,16 @@ class ProjectTasksListExport implements FromArray, WithHeadings, WithTitle, With
     {
         return [
             'Serial Number',
+            'Task Code',
+            'Project',
             'Task Name',
+            'Priority',
             'Status',
+            'Start Date',
+            'End Date',
             'Due Date',
-            'Owner',
-            'Remark',
+            'Assign To',
+            'Task Description',
         ];
     }
 
@@ -46,29 +52,64 @@ class ProjectTasksListExport implements FromArray, WithHeadings, WithTitle, With
     {
         $rows = [];
         $sr = 1;
+        $statusLabels = [
+            'complete' => 'Complete',
+            'inprogress' => 'Inprogress',
+            'in_review' => 'In Review',
+            'correction_needed' => 'Correction Needed',
+            'to_be_tested' => 'To Be Tested',
+            'cancelled' => 'Cancelled',
+            'incomplete' => 'Incomplete',
+        ];
+        $priorityLabels = [
+            'urgent' => 'Urgent',
+            'high' => 'High',
+            'medium' => 'Medium',
+            'low' => 'Low',
+        ];
 
         foreach ($this->tasks as $task) {
-            $status = $task->status == 1 ? 'Completed' : ($task->task_status ?: 'Pending');
+            $rawStatus = ProjectTaskStatusTimingUtil::resolveWorkflowStatus($task);
+            $status = $statusLabels[$rawStatus] ?? ucfirst(str_replace('_', ' ', (string) $rawStatus));
 
-            $dueDate = ! empty($task->end_date)
+            $rawPriority = strtolower((string) ($task->priority ?? 'medium'));
+            $priority = $priorityLabels[$rawPriority] ?? ucfirst($rawPriority);
+
+            $startDate = ! empty($task->start_date)
+                ? \Carbon\Carbon::parse($task->start_date)->format('d-m-Y')
+                : '-';
+            $endDate = ! empty($task->end_date)
                 ? \Carbon\Carbon::parse($task->end_date)->format('d-m-Y')
                 : '-';
-
-            $ownerUser = $task->assignedUser;
-            $owner = $ownerUser
-                ? trim(($ownerUser->surname ?? '') . ' ' . ($ownerUser->first_name ?? '') . ' ' . ($ownerUser->last_name ?? ''))
+            $dueDate = ! empty($task->due_date)
+                ? \Carbon\Carbon::parse($task->due_date)->format('d-m-Y')
                 : '-';
 
+            $owner = '-';
+            if ($task->relationLoaded('users') && $task->users && $task->users->isNotEmpty()) {
+                $owner = $task->users->map(function ($u) {
+                    return trim(($u->surname ?? '') . ' ' . ($u->first_name ?? '') . ' ' . ($u->last_name ?? ''));
+                })->filter()->join(', ') ?: '-';
+            } elseif ($task->assignedUser) {
+                $ownerUser = $task->assignedUser;
+                $owner = trim(($ownerUser->surname ?? '') . ' ' . ($ownerUser->first_name ?? '') . ' ' . ($ownerUser->last_name ?? '')) ?: '-';
+            }
+
             $remark = ! empty($task->remark)
-                ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $task->remark)))
+                ? trim(preg_replace('/\s+/u', ' ', str_replace("\xc2\xa0", ' ', html_entity_decode(strip_tags((string) $task->remark), ENT_QUOTES, 'UTF-8'))))
                 : '';
 
             $rows[] = [
                 $sr++,
+                (string) ($task->task_code ?? ('AT' . str_pad((string) ($task->id ?? 0), 3, '0', STR_PAD_LEFT))),
+                (string) (optional($task->project)->project_name ?? '-'),
                 (string) ($task->task_name ?? '-'),
+                (string) $priority,
                 (string) $status,
+                $startDate,
+                $endDate,
                 $dueDate,
-                $owner !== '' ? $owner : '-',
+                $owner,
                 $remark,
             ];
         }
@@ -81,12 +122,17 @@ class ProjectTasksListExport implements FromArray, WithHeadings, WithTitle, With
     public function columnWidths(): array
     {
         return [
-            'A' => 15,
-            'B' => 36,
-            'C' => 18,
-            'D' => 16,
-            'E' => 26,
-            'F' => 42,
+            'A' => 14,
+            'B' => 14,
+            'C' => 28,
+            'D' => 36,
+            'E' => 14,
+            'F' => 18,
+            'G' => 15,
+            'H' => 15,
+            'I' => 15,
+            'J' => 28,
+            'K' => 42,
         ];
     }
 
@@ -95,7 +141,7 @@ class ProjectTasksListExport implements FromArray, WithHeadings, WithTitle, With
         $totalRows = max($this->rowCount, 1) + 1;
 
         $sheet->getRowDimension(1)->setRowHeight(26);
-        $sheet->getStyle('A1:F1')->applyFromArray([
+        $sheet->getStyle('A1:K1')->applyFromArray([
             'font' => [
                 'bold' => true,
                 'size' => 11,
@@ -108,10 +154,11 @@ class ProjectTasksListExport implements FromArray, WithHeadings, WithTitle, With
             'alignment' => [
                 'vertical' => Alignment::VERTICAL_CENTER,
                 'horizontal' => Alignment::HORIZONTAL_LEFT,
+                'wrapText' => true,
             ],
         ]);
 
-        $sheet->getStyle("A1:F{$totalRows}")->applyFromArray([
+        $sheet->getStyle("A1:K{$totalRows}")->applyFromArray([
             'borders' => [
                 'allBorders' => [
                     'borderStyle' => Border::BORDER_THIN,
@@ -124,8 +171,8 @@ class ProjectTasksListExport implements FromArray, WithHeadings, WithTitle, With
             ],
         ]);
 
-        $sheet->getStyle("A1:A{$totalRows}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("D2:D{$totalRows}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("A1:B{$totalRows}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("G2:I{$totalRows}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
         return [];
     }
