@@ -51,14 +51,37 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
 
         return [
             'Serial Number',
+            'Project Code',
             'Project Name',
-            'Project Priority',
+            'Start Date',
+            'End Date',
+            'Project Head/Owner',
+            'Assigned Users',
+            'Created By',
+            'Created At',
             'Project Status',
-            'Project Start Date',
-            'Project End Date',
-            'Project Owner',
+            'Priority',
+            'Project Progress',
             'Remark',
         ];
+    }
+
+    protected function formatUserDisplayName($user): string
+    {
+        if (! $user) {
+            return '';
+        }
+        $fullName = trim((string) ($user->user_full_name ?? ''));
+        if ($fullName !== '') {
+            return $fullName;
+        }
+
+        return trim(($user->surname ?? '') . ' ' . ($user->first_name ?? '') . ' ' . ($user->last_name ?? ''));
+    }
+
+    protected function cleanPlainText($value): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', str_replace("\xc2\xa0", ' ', html_entity_decode(strip_tags((string) ($value ?? '')), ENT_QUOTES, 'UTF-8'))));
     }
 
     public function array(): array
@@ -67,8 +90,8 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
         $sr = 1;
 
         foreach ($this->projects as $project) {
-            $statusData = method_exists($project, 'getProjectStatus') ? $project->getProjectStatus() : ['old_status' => '-'];
-            $projectStatus = $project->manual_status ?: ($statusData['old_status'] ?? '-');
+            $statusData = method_exists($project, 'getProjectStatus') ? $project->getProjectStatus() : ['old_status' => '-', 'status' => '-'];
+            $projectStatus = $statusData['status'] ?? ($project->manual_status ?: ($statusData['old_status'] ?? '-'));
             $projectPriority = \App\ProjectChecklist::priorityMeta($project->priority ?? 'medium')['label'] ?? 'Medium';
 
             $projectStartDate = $project->start_date
@@ -80,17 +103,15 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                 : '-';
 
             $ownerUser = $project->projectLead ?: $project->createdBy;
-            $owner = $ownerUser
-                ? trim(($ownerUser->surname ?? '') . ' ' . ($ownerUser->first_name ?? '') . ' ' . ($ownerUser->last_name ?? ''))
-                : '-';
+            $owner = $this->formatUserDisplayName($ownerUser);
 
             $projDescText = ! empty($project->project_description)
-                ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $project->project_description)))
+                ? $this->cleanPlainText($project->project_description)
                 : '';
             $remark = $projDescText !== ''
                 ? $projDescText
                 : (! empty($project->description)
-                    ? trim(preg_replace('/\s+/', ' ', strip_tags((string) $project->description)))
+                    ? $this->cleanPlainText($project->description)
                     : '');
 
             if ($this->includeTasks && $project->tasks && $project->tasks->count() > 0) {
@@ -155,15 +176,32 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
                         $remark !== '' ? $remark : '-',
                     ];
                 } else {
+                    $projectHead = $project->projectLead ? $this->formatUserDisplayName($project->projectLead) : '-';
+                    $assignedUsers = ($project->users && $project->users->isNotEmpty())
+                        ? $project->users->map(function ($u) {
+                            return $this->formatUserDisplayName($u);
+                        })->filter()->join(', ')
+                        : '-';
+                    $createdBy = $project->createdBy ? $this->formatUserDisplayName($project->createdBy) : '-';
+                    $createdAt = $project->created_at ? \Carbon\Carbon::parse($project->created_at)->format('d/m/Y H:i') : '-';
+                    $totalTasks = $project->tasks ? $project->tasks->count() : 0;
+                    $completedTasks = $totalTasks > 0 ? $project->tasks->where('status', 1)->count() : 0;
+                    $progressPercent = $totalTasks > 0 ? round(($completedTasks / $totalTasks) * 100) : 0;
+
                     $rows[] = [
                         $sr++,
-                        (string) ($project->project_name ?? '-'),
-                        (string) $projectPriority,
-                        (string) $projectStatus,
+                        (string) ($project->project_code ?: '-'),
+                        (string) ($project->project_name ?: '-'),
                         $projectStartDate,
                         $projectEndDate,
-                        $owner !== '' ? $owner : '-',
-                        (string) $remark,
+                        $projectHead !== '' ? $projectHead : '-',
+                        $assignedUsers !== '' ? $assignedUsers : '-',
+                        $createdBy !== '' ? $createdBy : '-',
+                        $createdAt,
+                        (string) $projectStatus,
+                        (string) $projectPriority,
+                        $progressPercent . '%',
+                        $remark !== '' ? $remark : '-',
                     ];
                 }
             }
@@ -210,21 +248,26 @@ class ProjectChecklistExport implements FromArray, WithHeadings, WithTitle, With
         }
 
         return [
-            'A' => 15,
-            'B' => 34,
-            'C' => 16,
-            'D' => 18,
-            'E' => 18,
-            'F' => 18,
-            'G' => 26,
-            'H' => 40,
+            'A' => 14,
+            'B' => 16,
+            'C' => 30,
+            'D' => 15,
+            'E' => 15,
+            'F' => 24,
+            'G' => 34,
+            'H' => 24,
+            'I' => 18,
+            'J' => 18,
+            'K' => 14,
+            'L' => 16,
+            'M' => 36,
         ];
     }
 
     public function styles(Worksheet $sheet)
     {
         $totalRows = max($this->rowCount, 1) + 1;
-        $lastColumn = $this->includeTasks ? 'J' : 'H';
+        $lastColumn = $this->includeTasks ? 'J' : 'M';
 
         $sheet->getRowDimension(1)->setRowHeight(26);
         $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([

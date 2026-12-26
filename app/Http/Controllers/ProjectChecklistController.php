@@ -4174,7 +4174,7 @@ class ProjectChecklistController extends Controller
     }
 
     /**
-     * Export all visible project checklists as an Excel file.
+     * Export all visible project checklists (1 row per project, matching the Projects table).
      */
     public function exportAllProjectChecklistsExcel(Request $request)
     {
@@ -4183,9 +4183,8 @@ class ProjectChecklistController extends Controller
         }
 
         $business_id = (int) $request->session()->get('user.business_id');
-        $current_user = auth()->user();
 
-        $relations = ['projectLead', 'createdBy', 'users', 'observers', 'tasks.assignedUser', 'tasks.users'];
+        $relations = ['projectLead', 'createdBy', 'users', 'observers', 'tasks'];
         if ($this->projectTaskChecklistTableReady()) {
             $relations[] = 'tasks.checklistItems';
         }
@@ -4204,15 +4203,68 @@ class ProjectChecklistController extends Controller
         if ($request->filled('project_name')) {
             $query->where('project_name', 'like', '%' . trim((string) $request->input('project_name')) . '%');
         }
+        if ((int) $request->input('owner_id', 0) > 0) {
+            $query->where('created_by', (int) $request->input('owner_id'));
+        }
 
         $projects = $query->get();
-        foreach ($projects as $proj) {
-            $proj->setRelation('tasks', $this->scopeTasksCollectionForProject($proj, $current_user, $business_id));
+
+        $statusFilter = trim((string) $request->input('status', ''));
+        $userFilter = mb_strtolower(trim((string) $request->input('user', '')));
+        $tagFilter = mb_strtolower(trim((string) $request->input('tag', '')));
+        $searchFilter = mb_strtolower(trim((string) $request->input('search', '')));
+
+        if ($statusFilter !== '' || $userFilter !== '' || $tagFilter !== '' || $searchFilter !== '') {
+            $projects = $projects->filter(function ($project) use ($statusFilter, $userFilter, $tagFilter, $searchFilter) {
+                if ($statusFilter !== '') {
+                    $statusData = $project->getProjectStatus();
+                    $displayStatus = (string) ($statusData['status'] ?? $statusData['old_status'] ?? '');
+                    if (stripos($displayStatus, $statusFilter) === false) {
+                        return false;
+                    }
+                }
+
+                if ($userFilter !== '') {
+                    $names = collect([
+                        $project->projectLead ? ($project->projectLead->user_full_name ?? trim(($project->projectLead->surname ?? '') . ' ' . ($project->projectLead->first_name ?? '') . ' ' . ($project->projectLead->last_name ?? ''))) : '',
+                        $project->createdBy ? ($project->createdBy->user_full_name ?? trim(($project->createdBy->surname ?? '') . ' ' . ($project->createdBy->first_name ?? '') . ' ' . ($project->createdBy->last_name ?? ''))) : '',
+                    ])->merge(($project->users ?? collect())->map(function ($u) {
+                        return $u->user_full_name ?? trim(($u->surname ?? '') . ' ' . ($u->first_name ?? '') . ' ' . ($u->last_name ?? ''));
+                    }))->filter()->implode(' ');
+
+                    if (mb_stripos($names, $userFilter) === false) {
+                        return false;
+                    }
+                }
+
+                if ($tagFilter !== '') {
+                    $tagHaystack = mb_strtolower((string) ($project->project_name ?? '') . ' ' . (string) ($project->project_tags ?? ''));
+                    if (mb_stripos($tagHaystack, $tagFilter) === false) {
+                        return false;
+                    }
+                }
+
+                if ($searchFilter !== '') {
+                    $searchHaystack = mb_strtolower(implode(' ', array_filter([
+                        (string) ($project->project_code ?? ''),
+                        (string) ($project->project_name ?? ''),
+                        (string) ($project->project_tags ?? ''),
+                        $project->projectLead ? (string) ($project->projectLead->user_full_name ?? '') : '',
+                        $project->createdBy ? (string) ($project->createdBy->user_full_name ?? '') : '',
+                        ($project->users ?? collect())->pluck('user_full_name')->implode(' '),
+                    ])));
+                    if (mb_stripos($searchHaystack, $searchFilter) === false) {
+                        return false;
+                    }
+                }
+
+                return true;
+            })->values();
         }
 
         $filename = 'Project_Checklists_' . date('Ymd_His') . '.xlsx';
 
-        return Excel::download(new ProjectChecklistExport($projects, 'Project Checklists', true), $filename);
+        return Excel::download(new ProjectChecklistExport($projects, 'Project Checklists', false), $filename);
     }
 
     /**

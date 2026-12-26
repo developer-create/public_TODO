@@ -234,7 +234,7 @@
         @canany(['project_checklist.view', 'project_checklist.create'])
             @slot('tool')
                 <div class="box-tools" style="display: flex; gap: 8px; align-items: center;">
-                    <a href="{{ route('project-checklists.export-excel') }}" class="btn btn-success btn-sm">
+                    <a href="{{ route('project-checklists.export-excel') }}" id="download_project_checklist_btn" data-base-url="{{ route('project-checklists.export-excel') }}" class="btn btn-success btn-sm">
                         <i class="fa fa-download"></i> @lang('Download Project Checklist')
                     </a>
                     @can('project_checklist.create')
@@ -1110,6 +1110,27 @@
         if (statusFilter !== '' || projectNameFilter !== '' || userFilter !== '' || tagFilter !== '' || priorityFilter !== '') {
             project_checklist_table.draw();
         }
+
+        $('#download_project_checklist_btn').on('click', function(e) {
+            e.preventDefault();
+            var baseUrl = $(this).data('base-url') || $(this).attr('href');
+            var params = new URLSearchParams(window.location.search);
+            var setOrDelete = function(key, val) {
+                if (val && $.trim(val) !== '') {
+                    params.set(key, $.trim(val));
+                } else {
+                    params.delete(key);
+                }
+            };
+            setOrDelete('status', $('#status_filter').val());
+            setOrDelete('project_name', $('#project_name_filter').val());
+            setOrDelete('user', $('#user_filter').val());
+            setOrDelete('tag', $('#tag_filter').val() || $('#department_filter').val());
+            setOrDelete('priority', $('#priority_filter').val());
+            setOrDelete('search', project_checklist_table ? project_checklist_table.search() : '');
+            var qs = params.toString();
+            window.location.href = qs ? (baseUrl + '?' + qs) : baseUrl;
+        });
 
         $(document).on('change', '.project-status-manual-select', function() {
             var $select = $(this);
