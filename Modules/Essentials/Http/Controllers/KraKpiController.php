@@ -396,12 +396,20 @@ class KraKpiController extends Controller
         // Named Word reports get their own templates. Generic employees keep the existing report flow.
         $namedReportViews = [
             'princygupta' => 'essentials::hrm.reports.princy_recruitment',
+            'msprincygupta' => 'essentials::hrm.reports.princy_recruitment',
             'princy' => 'essentials::hrm.reports.princy_recruitment',
             'guptaprincy' => 'essentials::hrm.reports.princy_recruitment',
+            'sonubadai' => 'essentials::hrm.reports.princy_recruitment',
+            'misssonubadai' => 'essentials::hrm.reports.princy_recruitment',
+            'sonu' => 'essentials::hrm.reports.princy_recruitment',
+            'badaisonu' => 'essentials::hrm.reports.princy_recruitment',
         ];
-        $viewName = $namedReportViews[$employeeKey] ?? null;
-        if ($viewName === null && $savedEmployeeKey !== '' && isset($namedReportViews[$savedEmployeeKey])) {
-            $viewName = $namedReportViews[$savedEmployeeKey];
+        $viewName = null;
+        foreach ($nameKeys as $nameKey) {
+            if (isset($namedReportViews[$nameKey])) {
+                $viewName = $namedReportViews[$nameKey];
+                break;
+            }
         }
         $profileKey = null;
         $profileKeyLength = 0;

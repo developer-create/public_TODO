@@ -231,6 +231,92 @@
 
         <div class="row check_group">
         <div class="col-md-1">
+          <h4>Department Checklists (HR / Admin / Operations)</h4>
+        </div>
+        <div class="col-md-2">
+          <div class="checkbox">
+              <label>
+                <input type="checkbox" class="check_all input-icheck" > {{ __( 'role.select_all' ) }}
+              </label>
+            </div>
+        </div>
+        <div class="col-md-9">
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.view', in_array('dept_checklist.view', $role_permissions), [ 'class' => 'input-icheck']); !!} View my assigned / HRM designation &amp; subadmin department checklists <small class="text-muted">(Recommended for subadmin &amp; user roles)</small>
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.view_all', in_array('dept_checklist.view_all', $role_permissions), [ 'class' => 'input-icheck']); !!} View all checklists (HR, Admin &amp; Operations)
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.hr', in_array('dept_checklist.hr', $role_permissions), [ 'class' => 'input-icheck']); !!} Access HR checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.admin', in_array('dept_checklist.admin', $role_permissions), [ 'class' => 'input-icheck']); !!} Access Admin checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.operations', in_array('dept_checklist.operations', $role_permissions), [ 'class' => 'input-icheck']); !!} Access Operations checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.create', in_array('dept_checklist.create', $role_permissions), [ 'class' => 'input-icheck']); !!} Create checklist / load templates
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.update', in_array('dept_checklist.update', $role_permissions), [ 'class' => 'input-icheck']); !!} Edit / update status, amount &amp; proof
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.delete', in_array('dept_checklist.delete', $role_permissions), [ 'class' => 'input-icheck']); !!} Delete checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.approve', in_array('dept_checklist.approve', $role_permissions), [ 'class' => 'input-icheck']); !!} Approve / reject completed checklists (Director)
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.combined_report', in_array('dept_checklist.combined_report', $role_permissions), [ 'class' => 'input-icheck']); !!} View &amp; save Combined Monthly Report
+              </label>
+            </div>
+          </div>
+        </div>
+        </div>
+        <hr>
+
+        <div class="row check_group">
+        <div class="col-md-1">
           <h4>Ecommerce &amp; Sales CRM</h4>
         </div>
         <div class="col-md-2">

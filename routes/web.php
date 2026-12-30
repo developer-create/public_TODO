@@ -657,6 +657,30 @@ Route::post('/reports/stock-report-product-pdf', [ReportController::class, 'getS
     Route::post('/tutorials', [\App\Http\Controllers\TutorialController::class, 'store'])->name('tutorials.store');
     Route::post('/tutorials/{id}/update', [\App\Http\Controllers\TutorialController::class, 'update'])->name('tutorials.update');
     Route::delete('/tutorials/{id}', [\App\Http\Controllers\TutorialController::class, 'destroy'])->name('tutorials.destroy');
+
+    // Department Checklists (HR / Admin / Operations + Combined Monthly Report)
+    Route::get('/checklists', [\App\Http\Controllers\DepartmentChecklistController::class, 'index'])->name('checklists.index');
+    Route::get('/checklists/create', [\App\Http\Controllers\DepartmentChecklistController::class, 'create'])->name('checklists.create');
+    Route::post('/checklists', [\App\Http\Controllers\DepartmentChecklistController::class, 'store'])->name('checklists.store');
+    Route::post('/checklists/seed-templates', [\App\Http\Controllers\DepartmentChecklistController::class, 'seedTemplates'])->name('checklists.seed-templates');
+    Route::get('/checklists/combined-report', [\App\Http\Controllers\DepartmentChecklistController::class, 'combinedReport'])->name('checklists.combined-report');
+    Route::post('/checklists/combined-report', [\App\Http\Controllers\DepartmentChecklistController::class, 'saveCombinedReport'])->name('checklists.combined-report.save');
+    Route::get('/checklists/export-excel', [\App\Http\Controllers\DepartmentChecklistController::class, 'exportExcel'])->name('checklists.export-excel');
+    Route::get('/checklists/tracker/{slug}', [\App\Http\Controllers\DepartmentChecklistController::class, 'trackerIndex'])->name('checklists.tracker');
+    Route::post('/checklists/tracker/{slug}', [\App\Http\Controllers\DepartmentChecklistController::class, 'trackerStore'])->name('checklists.tracker.store');
+    Route::post('/checklists/tracker/{slug}/{entryId}/update', [\App\Http\Controllers\DepartmentChecklistController::class, 'trackerUpdate'])->name('checklists.tracker.update');
+    Route::post('/checklists/tracker/{slug}/sync-checklist', [\App\Http\Controllers\DepartmentChecklistController::class, 'trackerSyncToChecklist'])->name('checklists.tracker.sync');
+    Route::delete('/checklists/tracker/{slug}/{entryId}', [\App\Http\Controllers\DepartmentChecklistController::class, 'trackerDestroy'])->name('checklists.tracker.destroy');
+    Route::get('/checklists/{id}', [\App\Http\Controllers\DepartmentChecklistController::class, 'show'])->name('checklists.show');
+    Route::get('/checklists/{id}/edit', [\App\Http\Controllers\DepartmentChecklistController::class, 'edit'])->name('checklists.edit');
+    Route::put('/checklists/{id}', [\App\Http\Controllers\DepartmentChecklistController::class, 'update'])->name('checklists.update');
+    Route::post('/checklists/{id}/quick-status', [\App\Http\Controllers\DepartmentChecklistController::class, 'quickStatusUpdate'])->name('checklists.quick-status');
+    Route::post('/checklists/{id}/inline-update', [\App\Http\Controllers\DepartmentChecklistController::class, 'inlineUpdate'])->name('checklists.inline-update');
+    Route::post('/checklists/{id}/approve', [\App\Http\Controllers\DepartmentChecklistController::class, 'approveOrReject'])->name('checklists.approve');
+    Route::get('/checklists/{id}/proof/{index}/download', [\App\Http\Controllers\DepartmentChecklistController::class, 'downloadProof'])->name('checklists.download-proof');
+    Route::delete('/checklists/{id}/proof/{index}', [\App\Http\Controllers\DepartmentChecklistController::class, 'deleteProof'])->name('checklists.delete-proof');
+    Route::delete('/checklists/{id}', [\App\Http\Controllers\DepartmentChecklistController::class, 'destroy'])->name('checklists.destroy');
+
     Route::post('/alerts/mark-all-read', [\App\Http\Controllers\AlertsController::class, 'markAllRead'])->name('alerts.mark_all_read');
 });
 

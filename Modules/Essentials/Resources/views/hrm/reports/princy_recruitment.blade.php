@@ -1,5 +1,8 @@
 @php
     $header = $dwr['header'] ?? [];
+    $fallbackEmployeeName = ($header['employee_name'] ?? '') !== ''
+        ? $header['employee_name']
+        : (($namedEmployeeName ?? '') !== '' ? $namedEmployeeName : 'Princy Gupta');
     $summary = $dwr['recruitment_summary'] ?? [];
     $candidateRows = $dwr['candidate_interviews'] ?? [];
     $tomorrowRows = $dwr['tomorrow_interviews'] ?? [];
@@ -28,7 +31,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Daily Recruitment Report — {{ $header['employee_name'] ?? 'Princy Gupta' }}</title>
+    <title>Daily Recruitment Report — {{ $fallbackEmployeeName }}</title>
     <style>
         * { box-sizing:border-box; }
         body { margin:0; padding:22px 12px 36px; background:#eef2f6; color:#101827; font:13px Arial, sans-serif; }
@@ -71,7 +74,7 @@
     <main class="sheet">
         <h1>DAILY RECRUITMENT REPORT</h1>
         <table class="meta">
-            <tr><th>Report Date</th><td>{{ $header['date'] ?? $date_obj->format('d-m-Y') }}<input type="hidden" name="header[date]" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}"></td><th>Filled By</th><td>{{ $header['employee_name'] ?? 'Princy Gupta' }}<input type="hidden" name="header[employee_name]" value="{{ $header['employee_name'] ?? 'Princy Gupta' }}"></td></tr>
+            <tr><th>Report Date</th><td>{{ $header['date'] ?? $date_obj->format('d-m-Y') }}<input type="hidden" name="header[date]" value="{{ $header['date'] ?? $date_obj->format('d-m-Y') }}"></td><th>Filled By</th><td>{{ $fallbackEmployeeName }}<input type="hidden" name="header[employee_name]" value="{{ $fallbackEmployeeName }}"></td></tr>
             <tr><th>Hiring Manager</th><td>{{ $header['reporting_manager'] ?? 'Masiha Mustafa' }}<input type="hidden" name="header[reporting_manager]" value="{{ $header['reporting_manager'] ?? 'Masiha Mustafa' }}"></td><th>Designation</th><td>{{ $header['designation'] ?? 'HR Executive' }}<input type="hidden" name="header[designation]" value="{{ $header['designation'] ?? 'HR Executive' }}"></td></tr>
         </table>
 

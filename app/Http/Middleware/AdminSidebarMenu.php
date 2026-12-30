@@ -269,6 +269,57 @@ class AdminSidebarMenu
                 )->order(46);
             }
 
+            // Department Checklists (HR / Admin / Operations + Combined Monthly Report)
+            if (class_exists(\App\Utils\DepartmentChecklistUtil::class) && \App\Utils\DepartmentChecklistUtil::userCanAnyChecklistAccess(auth()->user(), (int) session('business.id'))) {
+                $__allowedChkDepts = \App\Utils\DepartmentChecklistUtil::getAllowedDepartmentsForUser(auth()->user(), (int) session('business.id'));
+                $menu->dropdown(
+                    __('Checklists'),
+                    function ($sub) use ($is_admin, $__allowedChkDepts) {
+                        $sub->url(
+                            route('checklists.index'),
+                            __('All Checklists'),
+                            ['icon' => 'fa fas fa-clipboard-list', 'active' => request()->segment(1) == 'checklists' && ! in_array(request()->segment(2), ['create', 'combined-report']) && ! request()->filled('department')]
+                        );
+                        if ($is_admin || in_array('HR', $__allowedChkDepts, true)) {
+                            $sub->url(
+                                route('checklists.index', ['department' => 'HR']),
+                                __('HR Checklist'),
+                                ['icon' => 'fa fas fa-users', 'active' => request()->segment(1) == 'checklists' && request()->input('department') === 'HR']
+                            );
+                        }
+                        if ($is_admin || in_array('Admin', $__allowedChkDepts, true)) {
+                            $sub->url(
+                                route('checklists.index', ['department' => 'Admin']),
+                                __('Admin Checklist'),
+                                ['icon' => 'fa fas fa-building', 'active' => request()->segment(1) == 'checklists' && request()->input('department') === 'Admin']
+                            );
+                        }
+                        if ($is_admin || in_array('Operations', $__allowedChkDepts, true)) {
+                            $sub->url(
+                                route('checklists.index', ['department' => 'Operations']),
+                                __('Operations Checklist'),
+                                ['icon' => 'fa fas fa-cogs', 'active' => request()->segment(1) == 'checklists' && request()->input('department') === 'Operations']
+                            );
+                        }
+                        if ($is_admin || auth()->user()->can('dept_checklist.view_all') || auth()->user()->can('dept_checklist.combined_report')) {
+                            $sub->url(
+                                route('checklists.combined-report'),
+                                __('Combined Monthly Report'),
+                                ['icon' => 'fa fas fa-chart-bar', 'active' => request()->segment(1) == 'checklists' && request()->segment(2) == 'combined-report']
+                            );
+                        }
+                        if ($is_admin || auth()->user()->can('dept_checklist.create')) {
+                            $sub->url(
+                                route('checklists.create'),
+                                __('Add Checklist'),
+                                ['icon' => 'fa fas fa-plus-circle', 'active' => request()->segment(1) == 'checklists' && request()->segment(2) == 'create']
+                            );
+                        }
+                    },
+                    ['icon' => 'fa fas fa-clipboard-check', 'id' => 'department_checklists_menu']
+                )->order(46);
+            }
+
             // Research Paper Review module (user-wise permissions)
              $direct_permissions = auth()->user()->getDirectPermissions()->pluck('name')->all();
             if (

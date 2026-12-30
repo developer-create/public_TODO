@@ -231,6 +231,92 @@
 
         <div class="row check_group">
         <div class="col-md-1">
+          <h4>Department Checklists (HR / Admin / Operations)</h4>
+        </div>
+        <div class="col-md-2">
+          <div class="checkbox">
+              <label>
+                <input type="checkbox" class="check_all input-icheck" > {{ __( 'role.select_all' ) }}
+              </label>
+            </div>
+        </div>
+        <div class="col-md-9">
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.view', false, [ 'class' => 'input-icheck']); !!} View my assigned / HRM designation &amp; subadmin department checklists <small class="text-muted">(Recommended for subadmin &amp; user roles)</small>
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.view_all', false, [ 'class' => 'input-icheck']); !!} View all checklists (HR, Admin &amp; Operations)
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.hr', false, [ 'class' => 'input-icheck']); !!} Access HR checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.admin', false, [ 'class' => 'input-icheck']); !!} Access Admin checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.operations', false, [ 'class' => 'input-icheck']); !!} Access Operations checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.create', false, [ 'class' => 'input-icheck']); !!} Create checklist / load templates
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.update', false, [ 'class' => 'input-icheck']); !!} Edit / update status, amount &amp; proof
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.delete', false, [ 'class' => 'input-icheck']); !!} Delete checklist
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.approve', false, [ 'class' => 'input-icheck']); !!} Approve / reject completed checklists (Director)
+              </label>
+            </div>
+          </div>
+          <div class="col-md-12">
+            <div class="checkbox">
+              <label>
+                {!! Form::checkbox('permissions[]', 'dept_checklist.combined_report', false, [ 'class' => 'input-icheck']); !!} View &amp; save Combined Monthly Report
+              </label>
+            </div>
+          </div>
+        </div>
+        </div>
+        <hr>
+
+        <div class="row check_group">
+        <div class="col-md-1">
           <h4>Ecommerce &amp; Sales CRM</h4>
         </div>
         <div class="col-md-2">

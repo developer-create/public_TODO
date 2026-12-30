@@ -85,6 +85,17 @@ class PermissionsTableSeeder extends Seeder
             ['name' => 'project_task.update'],
             ['name' => 'project_task.delete'],
 
+            ['name' => 'dept_checklist.view'],
+            ['name' => 'dept_checklist.view_all'],
+            ['name' => 'dept_checklist.hr'],
+            ['name' => 'dept_checklist.admin'],
+            ['name' => 'dept_checklist.operations'],
+            ['name' => 'dept_checklist.create'],
+            ['name' => 'dept_checklist.update'],
+            ['name' => 'dept_checklist.delete'],
+            ['name' => 'dept_checklist.approve'],
+            ['name' => 'dept_checklist.combined_report'],
+
             ['name' => 'category.view'],
             ['name' => 'category.create'],
             ['name' => 'category.update'],
